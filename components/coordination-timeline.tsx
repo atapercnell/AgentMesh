@@ -5,9 +5,8 @@ import {
   ArrowRight,
   CheckCircle2,
   CircleDot,
-  Fingerprint,
+  Orbit,
   Network,
-  Wrench,
   XCircle,
   Sparkles,
 } from "lucide-react";
@@ -16,13 +15,8 @@ import { cn, formatTimestamp, shorten } from "@/lib/utils";
 import type { CoordinationEvent } from "@/lib/types";
 
 const LAYER_META = {
-  ens: { Icon: Fingerprint, color: "text-ens", border: "border-ens/30" },
+  stellar: { Icon: Orbit, color: "text-stellar", border: "border-stellar/30" },
   gensyn: { Icon: Network, color: "text-gensyn", border: "border-gensyn/30" },
-  keeperhub: {
-    Icon: Wrench,
-    color: "text-keeperhub",
-    border: "border-keeperhub/30",
-  },
   system: {
     Icon: CircleDot,
     color: "text-foreground-muted",
@@ -36,7 +30,7 @@ const TYPE_ICON: Partial<
   "execution.confirmed": CheckCircle2,
   "task.completed": CheckCircle2,
   "execution.failed": XCircle,
-  "audit.minted": Sparkles,
+  "audit.recorded": Sparkles,
 };
 
 export function CoordinationTimeline({
@@ -99,19 +93,19 @@ export function CoordinationTimeline({
                     {formatTimestamp(event.timestamp)}
                   </span>
                 </div>
-                {(event.fromEns || event.toEns) && (
+                {(event.fromAgent || event.toAgent) && (
                   <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-xs">
-                    {event.fromEns && (
+                    {event.fromAgent && (
                       <span className="rounded-md bg-card-elevated px-2 py-0.5 text-foreground-muted">
-                        {event.fromEns}
+                        {event.fromAgent}
                       </span>
                     )}
-                    {event.fromEns && event.toEns && (
+                    {event.fromAgent && event.toAgent && (
                       <ArrowRight className="h-3 w-3 text-foreground-dim" />
                     )}
-                    {event.toEns && (
+                    {event.toAgent && (
                       <span className="rounded-md bg-card-elevated px-2 py-0.5 text-foreground-muted">
-                        {event.toEns}
+                        {event.toAgent}
                       </span>
                     )}
                     {event.skill && (

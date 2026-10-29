@@ -11,7 +11,7 @@ const buttonVariants = cva(
         default:
           "bg-foreground text-background hover:bg-foreground/90 shadow",
         primary:
-          "bg-ens text-white hover:bg-ens/90 shadow-[0_0_24px_var(--ens-glow)]",
+          "bg-stellar text-white hover:bg-stellar/90 shadow-[0_0_24px_var(--stellar-glow)]",
         outline:
           "border border-border-strong bg-transparent text-foreground hover:bg-card-elevated",
         ghost:

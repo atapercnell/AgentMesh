@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { ArrowRight, Clock, CheckCircle, XCircle, Loader2, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cn, relativeTime } from "@/lib/utils";
+import { relativeTime } from "@/lib/utils";
 import type { Task } from "@/lib/types";
 
 export default function TasksPage() {

@@ -5,7 +5,7 @@ import { ArrowUpRight, CheckCircle2, Clock, Loader2, XCircle } from "lucide-reac
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { cn, formatTimestamp, shorten } from "@/lib/utils";
-import { AGENT_BAZAAR } from "@/lib/constants";
+import { AGENT_MESH } from "@/lib/constants";
 import type { ExecutionResult } from "@/lib/types";
 
 const STATUS_VISUAL: Record<
@@ -34,16 +34,16 @@ export function ExecutionPanel({
       <Card className="border-dashed">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <span className="text-keeperhub">●</span>
+            <span className="text-settlement">●</span>
             Execution
           </CardTitle>
           <CardDescription>
-            KeeperHub workflow will fire once the risk evaluator approves.
+            A signed Stellar Testnet transaction will run once risk is approved.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="rounded-lg border border-dashed border-border bg-card-elevated/40 px-4 py-8 text-center font-mono text-xs text-foreground-dim">
-            execution-node.agentbazaar.eth waiting for approval…
+            execution-node waiting for approval…
           </div>
         </CardContent>
       </Card>
@@ -52,7 +52,7 @@ export function ExecutionPanel({
 
   const visual = STATUS_VISUAL[execution.status];
   const explorerUrl = execution.txHash
-    ? `${AGENT_BAZAAR.chains.explorer}/tx/${execution.txHash}`
+    ? `${AGENT_MESH.explorer}/tx/${execution.txHash}`
     : null;
 
   return (
@@ -65,8 +65,8 @@ export function ExecutionPanel({
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="flex items-center gap-2">
-              <span className="text-keeperhub">●</span>
-              KeeperHub execution
+              <span className="text-settlement">●</span>
+              Stellar Testnet execution
             </CardTitle>
             <Badge variant={visual.badge}>
               <visual.Icon className={cn("h-3 w-3", visual.iconClass)} />
@@ -74,8 +74,7 @@ export function ExecutionPanel({
             </Badge>
           </div>
           <CardDescription className="font-mono text-xs">
-            workflow {shorten(execution.workflowId, 6, 4)} · run{" "}
-            {shorten(execution.workflowRunId, 6, 4)}
+            operation {execution.operationId}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -95,7 +94,7 @@ export function ExecutionPanel({
                     href={explorerUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-mono text-keeperhub hover:underline"
+                    className="inline-flex items-center gap-1 font-mono text-settlement hover:underline"
                   >
                     {shorten(execution.txHash, 10, 8)}
                     <ArrowUpRight className="h-3 w-3" />
@@ -105,14 +104,14 @@ export function ExecutionPanel({
                 )}
               </Field>
             )}
-            {execution.blockNumber !== undefined && (
-              <Field label="block">
-                <span className="font-mono">{execution.blockNumber}</span>
+            {execution.ledger !== undefined && (
+              <Field label="ledger">
+                <span className="font-mono">{execution.ledger}</span>
               </Field>
             )}
-            {execution.gasUsed && (
-              <Field label="gas used">
-                <span className="font-mono">{execution.gasUsed}</span>
+            {execution.feeCharged && (
+              <Field label="fee charged">
+                <span className="font-mono">{execution.feeCharged}</span>
               </Field>
             )}
           </div>

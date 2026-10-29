@@ -49,7 +49,7 @@ export function TopologyWidget({ snapshot }: { snapshot: TopologySnapshot | null
               />
               <div className="flex-1">
                 <div className="font-mono text-xs text-foreground">
-                  {peer.ensName ?? "anon"}
+                  {peer.agentName ?? "anon"}
                 </div>
                 <div className="font-mono text-[10px] text-foreground-dim">
                   {shorten(peer.peerId, 8, 6)} · {peer.hops} hop

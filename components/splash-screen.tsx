@@ -127,7 +127,7 @@ export function SplashScreen() {
                 animate={{ opacity: [0.35, 0.65, 0.35] }}
                 transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
               >
-                ENS · AXL · KeeperHub
+                STELLAR TESTNET · AXL · MERIDIAN 2026
               </motion.span>
             </motion.div>
           </motion.div>

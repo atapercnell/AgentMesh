@@ -12,17 +12,17 @@
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.14);
 
-  --ens: #7c3aed;
-  --ens-soft: rgba(124, 58, 237, 0.12);
-  --ens-glow: rgba(124, 58, 237, 0.45);
+  --stellar: #7c3aed;
+  --stellar-soft: rgba(124, 58, 237, 0.12);
+  --stellar-glow: rgba(124, 58, 237, 0.45);
 
   --gensyn: #22d3ee;
   --gensyn-soft: rgba(34, 211, 238, 0.12);
   --gensyn-glow: rgba(34, 211, 238, 0.4);
 
-  --keeperhub: #f59e0b;
-  --keeperhub-soft: rgba(245, 158, 11, 0.12);
-  --keeperhub-glow: rgba(245, 158, 11, 0.4);
+  --settlement: #f59e0b;
+  --settlement-soft: rgba(245, 158, 11, 0.12);
+  --settlement-glow: rgba(245, 158, 11, 0.4);
 
   --success: #34d399;
   --warning: #fbbf24;
@@ -42,15 +42,15 @@
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
 
-  --color-ens: var(--ens);
-  --color-ens-soft: var(--ens-soft);
-  --color-ens-glow: var(--ens-glow);
+  --color-stellar: var(--stellar);
+  --color-stellar-soft: var(--stellar-soft);
+  --color-stellar-glow: var(--stellar-glow);
   --color-gensyn: var(--gensyn);
   --color-gensyn-soft: var(--gensyn-soft);
   --color-gensyn-glow: var(--gensyn-glow);
-  --color-keeperhub: var(--keeperhub);
-  --color-keeperhub-soft: var(--keeperhub-soft);
-  --color-keeperhub-glow: var(--keeperhub-glow);
+  --color-settlement: var(--settlement);
+  --color-settlement-soft: var(--settlement-soft);
+  --color-settlement-glow: var(--settlement-glow);
 
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -101,14 +101,14 @@ body {
 }
 
 /* Glow utility */
-.glow-ens {
-  box-shadow: 0 0 32px var(--ens-glow);
+.glow-stellar {
+  box-shadow: 0 0 32px var(--stellar-glow);
 }
 .glow-gensyn {
   box-shadow: 0 0 32px var(--gensyn-glow);
 }
-.glow-keeperhub {
-  box-shadow: 0 0 32px var(--keeperhub-glow);
+.glow-settlement {
+  box-shadow: 0 0 32px var(--settlement-glow);
 }
 
 /* Scrollbar styling */

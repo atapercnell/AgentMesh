@@ -7,10 +7,10 @@ import { Card } from "@/components/ui/card";
 import { cn, shorten } from "@/lib/utils";
 import type { Agent } from "@/lib/types";
 
-const ROLE_VARIANT: Record<Agent["role"], "ens" | "gensyn" | "keeperhub"> = {
-  researcher: "ens",
+const ROLE_VARIANT: Record<Agent["role"], "stellar" | "gensyn" | "settlement"> = {
+  researcher: "stellar",
   evaluator: "gensyn",
-  executor: "keeperhub",
+  executor: "settlement",
 };
 
 export function AgentCard({ agent }: { agent: Agent }) {
@@ -26,9 +26,9 @@ export function AgentCard({ agent }: { agent: Agent }) {
         <div
           className={cn(
             "absolute -right-10 -top-10 h-32 w-32 rounded-full blur-3xl opacity-20 transition group-hover:opacity-40",
-            roleVariant === "ens" && "bg-ens",
+            roleVariant === "stellar" && "bg-stellar",
             roleVariant === "gensyn" && "bg-gensyn",
-            roleVariant === "keeperhub" && "bg-keeperhub"
+            roleVariant === "settlement" && "bg-settlement"
           )}
         />
 
@@ -40,7 +40,7 @@ export function AgentCard({ agent }: { agent: Agent }) {
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-mono text-sm font-medium text-foreground">
-                  {agent.ensName}
+                  {agent.name}
                 </span>
                 {agent.attestation && (
                   <BadgeCheck className="h-3.5 w-3.5 text-success" />
@@ -83,6 +83,10 @@ export function AgentCard({ agent }: { agent: Agent }) {
             label="price / task"
             value={`${agent.pricePerTaskUsdc.toFixed(2)} USDC`}
           />
+        </div>
+
+        <div className="relative mt-3 font-mono text-[10px] text-foreground-dim">
+          Stellar {shorten(agent.stellarAccount, 8, 6)}
         </div>
 
         {agent.skills.length > 0 && (

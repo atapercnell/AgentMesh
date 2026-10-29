@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
@@ -18,7 +19,7 @@ import { Input, Textarea, Label } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import type { TaskCategory, Task } from "@/lib/types";
+import type { TaskCategory } from "@/lib/types";
 
 const CATEGORIES: { value: TaskCategory; label: string; description: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   {
@@ -46,15 +47,6 @@ const CATEGORIES: { value: TaskCategory; label: string; description: string; Ico
     Icon: TrendingUp,
   },
 ];
-
-const STATUS_COLORS: Record<Task["status"], string> = {
-  submitted: "info",
-  discovering: "ens",
-  coordinating: "gensyn",
-  "execution-pending": "warning",
-  "execution-complete": "success",
-  failed: "danger",
-} as const;
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -111,7 +103,7 @@ export default function DashboardPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Zap className="h-4 w-4 text-ens" />
+                <Zap className="h-4 w-4 text-stellar" />
                 New task
               </CardTitle>
             </CardHeader>
@@ -121,7 +113,7 @@ export default function DashboardPage() {
                   <Label htmlFor="title">Title</Label>
                   <Input
                     id="title"
-                    placeholder="ETH/USDC opportunity — execute small swap if risk acceptable"
+                    placeholder="XLM payment — execute if agent risk policy approves"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     required
@@ -141,13 +133,13 @@ export default function DashboardPage() {
                         className={cn(
                           "flex items-start gap-3 rounded-lg border p-3 text-left transition",
                           category === value
-                            ? "border-ens/60 bg-ens-soft"
+                            ? "border-stellar/60 bg-stellar-soft"
                             : "border-border bg-card-elevated hover:border-border-strong"
                         )}
                       >
-                        <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", category === value ? "text-ens" : "text-foreground-muted")} />
+                        <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", category === value ? "text-stellar" : "text-foreground-muted")} />
                         <div>
-                          <div className={cn("text-xs font-medium", category === value ? "text-ens" : "text-foreground")}>
+                          <div className={cn("text-xs font-medium", category === value ? "text-stellar" : "text-foreground")}>
                             {label}
                           </div>
                           <div className="mt-0.5 text-[11px] text-foreground-dim">{description}</div>
@@ -216,10 +208,10 @@ export default function DashboardPage() {
                   View all submitted tasks and their live coordination timelines.
                 </p>
                 <Button asChild variant="outline" className="w-full">
-                  <a href="/tasks">
+                  <Link href="/tasks">
                     View all tasks
                     <ArrowRight className="h-4 w-4" />
-                  </a>
+                  </Link>
                 </Button>
               </CardContent>
             </Card>
@@ -236,10 +228,10 @@ export default function DashboardPage() {
               </CardHeader>
               <CardContent className="space-y-3">
                 {[
-                  { step: "01", label: "ENS discovery", badge: "ens" as const, desc: "Agents resolved by subname text records" },
+                  { step: "01", label: "Stellar discovery", badge: "stellar" as const, desc: "Agents resolved from account data entries" },
                   { step: "02", label: "AXL coordination", badge: "gensyn" as const, desc: "A2A delegation across 3 real mesh nodes" },
-                  { step: "03", label: "KeeperHub execution", badge: "keeperhub" as const, desc: "Workflow fires onchain on Base Sepolia" },
-                  { step: "04", label: "Audit subname", badge: "ens" as const, desc: "task-*.tasks.agentbazaar.eth minted" },
+                  { step: "03", label: "Stellar execution", badge: "settlement" as const, desc: "Native XLM payment submitted to testnet" },
+                  { step: "04", label: "Atomic audit", badge: "stellar" as const, desc: "SHA-256 digest recorded with manageData" },
                 ].map(({ step, label, badge, desc }) => (
                   <div key={step} className="flex items-start gap-3">
                     <span className="font-mono text-[10px] text-foreground-dim mt-0.5 w-5 shrink-0">{step}</span>

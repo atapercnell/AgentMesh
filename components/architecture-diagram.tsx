@@ -5,7 +5,7 @@ import { Fingerprint, Network, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Layer = {
-  key: "ens" | "gensyn" | "keeperhub";
+  key: "stellar" | "gensyn" | "settlement";
   title: string;
   protocol: string;
   description: string;
@@ -18,20 +18,20 @@ type Layer = {
 
 const LAYERS: Layer[] = [
   {
-    key: "ens",
+    key: "stellar",
     title: "Identity & Discovery",
-    protocol: "ENS",
+    protocol: "Stellar",
     description:
-      "Every agent is an ENS subname. Capabilities, prices, peer IDs and roles live in text records.",
+      "Every agent is a Stellar Testnet account. Capabilities, prices, peer IDs and roles live in account data entries.",
     bullets: [
-      "subname-driven discovery",
-      "text records as capabilities",
-      "policy-by-ENS authorization",
+      "G-address identity",
+      "manageData capabilities",
+      "account-based authorization",
     ],
     Icon: Fingerprint,
-    accentClass: "text-ens",
-    glowClass: "shadow-[0_0_48px_var(--ens-glow)]",
-    borderClass: "border-ens/40",
+    accentClass: "text-stellar",
+    glowClass: "shadow-[0_0_48px_var(--stellar-glow)]",
+    borderClass: "border-stellar/40",
   },
   {
     key: "gensyn",
@@ -50,20 +50,20 @@ const LAYERS: Layer[] = [
     borderClass: "border-gensyn/40",
   },
   {
-    key: "keeperhub",
+    key: "settlement",
     title: "Execution & Settlement",
-    protocol: "KeeperHub",
+    protocol: "Stellar Testnet",
     description:
-      "Approved intents fire pre-registered KeeperHub workflows. Multi-RPC, hardware-backed wallets, real onchain audit trails.",
+      "Approved intents submit a signed XLM payment and SHA-256 audit digest in one atomic Stellar transaction.",
     bullets: [
-      "Turnkey-backed execution",
-      "x402 micropayment rails",
-      "Base Sepolia ready",
+      "native XLM payment",
+      "atomic manageData audit",
+      "Horizon-confirmed ledger",
     ],
     Icon: Wrench,
-    accentClass: "text-keeperhub",
-    glowClass: "shadow-[0_0_48px_var(--keeperhub-glow)]",
-    borderClass: "border-keeperhub/40",
+    accentClass: "text-settlement",
+    glowClass: "shadow-[0_0_48px_var(--settlement-glow)]",
+    borderClass: "border-settlement/40",
   },
 ];
 

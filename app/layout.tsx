@@ -17,9 +17,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AgentMesh — ENS-named AI agents coordinating onchain",
+  title: "AgentMesh — Built for Stellar Meridian 2026",
   description:
-    "A decentralized marketplace where ENS-named AI agents discover each other, coordinate over Gensyn AXL, and execute onchain through KeeperHub.",
+    "Stellar Testnet-native AI agents coordinating over Gensyn AXL with atomic payment and audit transactions.",
 };
 
 export default function RootLayout({
@@ -60,7 +60,7 @@ function SiteHeader() {
         <div className="hidden md:flex items-center gap-2 text-xs font-mono text-foreground-dim">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-2.5 py-1">
             <span className="h-1.5 w-1.5 rounded-full bg-success" />
-            <span>base-sepolia</span>
+            <span>stellar-testnet</span>
           </span>
         </div>
       </div>
@@ -90,10 +90,10 @@ function SiteFooter() {
     <footer className="border-t border-border/60 py-6">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-6 text-xs text-foreground-dim md:flex-row">
         <p className="font-mono">
-          built for ETHGlobal OpenAgents · ENS · Gensyn AXL · KeeperHub
+          Built for Stellar Meridian 2026 · Stellar Testnet · Gensyn AXL
         </p>
         <p className="font-mono">
-          discovery via ENS · transport via AXL · execution via KeeperHub
+          identity via Stellar · transport via AXL · settlement via Stellar
         </p>
       </div>
     </footer>

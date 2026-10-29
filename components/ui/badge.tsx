@@ -8,9 +8,9 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default: "border-border bg-card-elevated text-foreground-muted",
-        ens: "border-ens/40 bg-ens-soft text-ens",
+        stellar: "border-stellar/40 bg-stellar-soft text-stellar",
         gensyn: "border-gensyn/40 bg-gensyn-soft text-gensyn",
-        keeperhub: "border-keeperhub/40 bg-keeperhub-soft text-keeperhub",
+        settlement: "border-settlement/40 bg-settlement-soft text-settlement",
         success: "border-success/40 bg-success/10 text-success",
         warning: "border-warning/40 bg-warning/10 text-warning",
         danger: "border-danger/40 bg-danger/10 text-danger",
