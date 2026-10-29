@@ -1,11 +1,16 @@
-import "dotenv/config";
+import { config } from "dotenv";
+
+config({ path: ".env.local" });
+config();
 
 export const env = {
   anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? "",
-  keeperhubApiKey: process.env.KEEPERHUB_API_KEY ?? "",
-  keeperhubApiUrl:
-    process.env.KEEPERHUB_API_URL ?? "https://api.keeperhub.com/v1",
-  keeperhubWorkflowId:
-    process.env.KEEPERHUB_WORKFLOW_ID ?? "wf_eth_swap_base_sepolia",
+  stellarExecutorSecret: process.env.STELLAR_EXECUTOR_SECRET ?? "",
+  stellarExecutionDestination:
+    process.env.STELLAR_EXECUTION_DESTINATION ?? "",
+  stellarExecutionAmountXlm:
+    process.env.STELLAR_EXECUTION_AMOUNT_XLM ?? "0.0000001",
+  stellarHorizonUrl:
+    process.env.STELLAR_HORIZON_URL ?? "https://horizon-testnet.stellar.org",
   nextAppUrl: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
 } as const;

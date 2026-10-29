@@ -2,16 +2,16 @@
  * Task pipeline FSM.
  *
  * Primary: AXL mesh (real P2P, requires local AXL nodes)
- * Fallback: direct skill invocation (real LLM + real KeeperHub, no AXL transport)
+ * Fallback: direct skill invocation (real LLM + Stellar Testnet, no AXL transport)
  */
-import { discoverAgents } from "@/lib/ens/registry";
+import { discoverAgents } from "@/lib/stellar/registry";
 import { AXLClient } from "@/lib/axl/client";
 import { appendEvent, updateTaskFromEvent, getTask } from "@/lib/store/tasks";
 import bus from "@/lib/events/bus";
 import { nanoid } from "nanoid";
 import type { Agent, CoordinationEvent } from "@/lib/types";
 
-const ORCHESTRATOR_ENS = "orchestrator.agentbazaar.eth";
+const ORCHESTRATOR_AGENT = "orchestrator";
 const ORCHESTRATOR_AXL_PORT = 9002;
 
 function emit(event: Omit<CoordinationEvent, "id" | "timestamp">): void {
@@ -41,13 +41,13 @@ export async function runTaskPipeline(taskId: string): Promise<void> {
   if (!record) return;
   const task = record.task;
 
-  /* ── 1. Discover agents via ENS ──────────────────────────────────────── */
+  /* ── 1. Discover agents via Stellar account data ───────────────────── */
   emit({
     taskId,
     type: "discovery.completed",
-    fromEns: ORCHESTRATOR_ENS,
-    layer: "ens",
-    payloadPreview: "Discovering agents via ENS subname registry…",
+    fromAgent: ORCHESTRATOR_AGENT,
+    layer: "stellar",
+    payloadPreview: "Discovering agents from Stellar Testnet account data…",
   });
 
   let agents: Agent[];
@@ -57,9 +57,9 @@ export async function runTaskPipeline(taskId: string): Promise<void> {
     emit({
       taskId,
       type: "execution.failed",
-      fromEns: ORCHESTRATOR_ENS,
-      layer: "ens",
-      payloadPreview: `ENS discovery failed: ${err instanceof Error ? err.message : "unknown"}`,
+      fromAgent: ORCHESTRATOR_AGENT,
+      layer: "stellar",
+      payloadPreview: `Stellar discovery failed: ${err instanceof Error ? err.message : "unknown"}`,
     });
     return;
   }
@@ -72,9 +72,9 @@ export async function runTaskPipeline(taskId: string): Promise<void> {
     emit({
       taskId,
       type: "execution.failed",
-      fromEns: ORCHESTRATOR_ENS,
-      layer: "ens",
-      payloadPreview: "Missing required agents in ENS registry",
+      fromAgent: ORCHESTRATOR_AGENT,
+      layer: "stellar",
+      payloadPreview: "Missing required agents in the Stellar registry",
     });
     return;
   }
@@ -82,9 +82,9 @@ export async function runTaskPipeline(taskId: string): Promise<void> {
   emit({
     taskId,
     type: "discovery.completed",
-    fromEns: ORCHESTRATOR_ENS,
-    layer: "ens",
-    payloadPreview: `Resolved ${agents.length} agents: ${agents.map((a) => a.ensName).join(", ")}`,
+    fromAgent: ORCHESTRATOR_AGENT,
+    layer: "stellar",
+    payloadPreview: `Resolved ${agents.length} agents: ${agents.map((a) => a.name).join(", ")}`,
   });
 
   const useAXL = researcher.axlPeerId && sentinel.axlPeerId && executor.axlPeerId && await axlAvailable();
@@ -95,9 +95,9 @@ export async function runTaskPipeline(taskId: string): Promise<void> {
     emit({
       taskId,
       type: "axl.send",
-      fromEns: ORCHESTRATOR_ENS,
+      fromAgent: ORCHESTRATOR_AGENT,
       layer: "gensyn",
-      payloadPreview: "AXL mesh unavailable — running skills directly (real LLM + KeeperHub)",
+      payloadPreview: "AXL mesh unavailable — running skills directly (real LLM + Stellar Testnet)",
     });
     await runDirect(taskId, task, researcher, sentinel, executor);
   }
@@ -117,12 +117,12 @@ async function runViaAXL(
   emit({
     taskId,
     type: "axl.send",
-    fromEns: ORCHESTRATOR_ENS,
-    toEns: researcher.ensName,
+    fromAgent: ORCHESTRATOR_AGENT,
+    toAgent: researcher.name,
     toPeerId: researcher.axlPeerId,
     skill: "analyze_token",
     layer: "gensyn",
-    payloadPreview: `Dispatching to ${researcher.ensName} via AXL`,
+    payloadPreview: `Dispatching to ${researcher.name} via AXL`,
   });
 
   let researchResult: Record<string, unknown>;
@@ -137,7 +137,7 @@ async function runViaAXL(
     emit({
       taskId,
       type: "skill.responded",
-      fromEns: researcher.ensName,
+      fromAgent: researcher.name,
       skill: "analyze_token",
       layer: "gensyn",
       payloadPreview: `Research complete: sentiment=${researchResult.sentiment ?? "?"}, volatility=${researchResult.volatility24h ?? "?"}`,
@@ -147,7 +147,7 @@ async function runViaAXL(
     emit({
       taskId,
       type: "execution.failed",
-      fromEns: researcher.ensName,
+      fromAgent: researcher.name,
       layer: "gensyn",
       payloadPreview: `research-alpha AXL error: ${err instanceof Error ? err.message : "connection failed"}`,
     });
@@ -158,12 +158,12 @@ async function runViaAXL(
   emit({
     taskId,
     type: "axl.send",
-    fromEns: ORCHESTRATOR_ENS,
-    toEns: sentinel.ensName,
+    fromAgent: ORCHESTRATOR_AGENT,
+    toAgent: sentinel.name,
     toPeerId: sentinel.axlPeerId,
     skill: "score_risk",
     layer: "gensyn",
-    payloadPreview: `Forwarding findings to ${sentinel.ensName} for risk scoring`,
+    payloadPreview: `Forwarding findings to ${sentinel.name} for risk scoring`,
   });
 
   let riskResult: Record<string, unknown>;
@@ -178,7 +178,7 @@ async function runViaAXL(
     emit({
       taskId,
       type: "skill.responded",
-      fromEns: sentinel.ensName,
+      fromAgent: sentinel.name,
       skill: "score_risk",
       layer: "gensyn",
       payloadPreview: `Risk score: ${riskResult.risk_score ?? "?"}/10 — decision: ${riskResult.decision ?? "?"}`,
@@ -188,7 +188,7 @@ async function runViaAXL(
     emit({
       taskId,
       type: "execution.failed",
-      fromEns: sentinel.ensName,
+      fromAgent: sentinel.name,
       layer: "gensyn",
       payloadPreview: `risk-sentinel AXL error: ${err instanceof Error ? err.message : "connection failed"}`,
     });
@@ -196,7 +196,7 @@ async function runViaAXL(
   }
 
   if (riskResult.decision !== "approved") {
-    emit({ taskId, type: "execution.failed", fromEns: sentinel.ensName, layer: "keeperhub", payloadPreview: `Risk rejected (score ${riskResult.risk_score}/10)` });
+    emit({ taskId, type: "execution.failed", fromAgent: sentinel.name, layer: "stellar", payloadPreview: `Risk rejected (score ${riskResult.risk_score}/10)` });
     emit({ taskId, type: "task.completed", layer: "system", payloadPreview: "Task completed: no-go decision" });
     return;
   }
@@ -204,12 +204,12 @@ async function runViaAXL(
   emit({
     taskId,
     type: "axl.send",
-    fromEns: ORCHESTRATOR_ENS,
-    toEns: executor.ensName,
+    fromAgent: ORCHESTRATOR_AGENT,
+    toAgent: executor.name,
     toPeerId: executor.axlPeerId,
     skill: "execute_intent",
     layer: "gensyn",
-    payloadPreview: `Risk approved — dispatching to ${executor.ensName}`,
+    payloadPreview: `Risk approved — dispatching to ${executor.name}`,
   });
 
   try {
@@ -226,8 +226,8 @@ async function runViaAXL(
     emit({
       taskId,
       type: "execution.failed",
-      fromEns: ORCHESTRATOR_ENS,
-      layer: "keeperhub",
+      fromAgent: ORCHESTRATOR_AGENT,
+      layer: "stellar",
       payloadPreview: err instanceof Error ? err.message : "Execution error",
     });
   }
@@ -248,11 +248,11 @@ async function runDirect(
   emit({
     taskId,
     type: "skill.invoked",
-    fromEns: ORCHESTRATOR_ENS,
-    toEns: researcher.ensName,
+    fromAgent: ORCHESTRATOR_AGENT,
+    toAgent: researcher.name,
     skill: "analyze_token",
     layer: "gensyn",
-    payloadPreview: `Invoking analyze_token on ${researcher.ensName}`,
+    payloadPreview: `Invoking analyze_token on ${researcher.name}`,
   });
 
   let researchResult: Record<string, unknown>;
@@ -261,7 +261,7 @@ async function runDirect(
     emit({
       taskId,
       type: "skill.responded",
-      fromEns: researcher.ensName,
+      fromAgent: researcher.name,
       skill: "analyze_token",
       layer: "gensyn",
       payloadPreview: `Research complete: sentiment=${researchResult.sentiment ?? "?"}, volatility=${researchResult.volatility24h ?? "?"}`,
@@ -271,7 +271,7 @@ async function runDirect(
     emit({
       taskId,
       type: "execution.failed",
-      fromEns: researcher.ensName,
+      fromAgent: researcher.name,
       layer: "gensyn",
       payloadPreview: `research-alpha error: ${err instanceof Error ? err.message : "failed"}`,
     });
@@ -282,11 +282,11 @@ async function runDirect(
   emit({
     taskId,
     type: "skill.invoked",
-    fromEns: ORCHESTRATOR_ENS,
-    toEns: sentinel.ensName,
+    fromAgent: ORCHESTRATOR_AGENT,
+    toAgent: sentinel.name,
     skill: "score_risk",
     layer: "gensyn",
-    payloadPreview: `Forwarding findings to ${sentinel.ensName} for risk scoring`,
+    payloadPreview: `Forwarding findings to ${sentinel.name} for risk scoring`,
   });
 
   let riskResult: Record<string, unknown>;
@@ -295,7 +295,7 @@ async function runDirect(
     emit({
       taskId,
       type: "skill.responded",
-      fromEns: sentinel.ensName,
+      fromAgent: sentinel.name,
       skill: "score_risk",
       layer: "gensyn",
       payloadPreview: `Risk score: ${riskResult.risk_score ?? "?"}/10 — decision: ${riskResult.decision ?? "?"}`,
@@ -305,7 +305,7 @@ async function runDirect(
     emit({
       taskId,
       type: "execution.failed",
-      fromEns: sentinel.ensName,
+      fromAgent: sentinel.name,
       layer: "gensyn",
       payloadPreview: `risk-sentinel error: ${err instanceof Error ? err.message : "failed"}`,
     });
@@ -313,7 +313,7 @@ async function runDirect(
   }
 
   if (riskResult.decision !== "approved") {
-    emit({ taskId, type: "execution.failed", fromEns: sentinel.ensName, layer: "keeperhub", payloadPreview: `Risk rejected (score ${riskResult.risk_score}/10 < 6.0 threshold)` });
+    emit({ taskId, type: "execution.failed", fromAgent: sentinel.name, layer: "stellar", payloadPreview: `Risk rejected (score ${riskResult.risk_score}/10 < 6.0 threshold)` });
     emit({ taskId, type: "task.completed", layer: "system", payloadPreview: "Task completed: no-go decision from risk-sentinel" });
     return;
   }
@@ -322,8 +322,8 @@ async function runDirect(
   emit({
     taskId,
     type: "skill.invoked",
-    fromEns: ORCHESTRATOR_ENS,
-    toEns: executor.ensName,
+    fromAgent: ORCHESTRATOR_AGENT,
+    toAgent: executor.name,
     skill: "execute_intent",
     layer: "gensyn",
     payloadPreview: `Risk approved (${riskResult.risk_score}/10) — invoking execute_intent`,
@@ -342,8 +342,8 @@ async function runDirect(
     emit({
       taskId,
       type: "execution.failed",
-      fromEns: executor.ensName,
-      layer: "keeperhub",
+      fromAgent: executor.name,
+      layer: "stellar",
       payloadPreview: err instanceof Error ? err.message : "Execution error",
     });
   }

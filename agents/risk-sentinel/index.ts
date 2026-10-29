@@ -8,14 +8,14 @@
 import "dotenv/config";
 import { AgentRunner } from "@/agents/shared/runner";
 import { AXLClient } from "@/lib/axl/client";
-import { discoverAgents } from "@/lib/ens/registry";
+import { discoverAgents } from "@/lib/stellar/registry";
 import { scoreRisk, decideGoNoGo } from "./skills";
 
-const ENS_NAME = "risk-sentinel.agentbazaar.eth";
+const AGENT_NAME = "risk-sentinel";
 const AXL_PORT = 9004;
 const A2A_PORT = 8004;
 
-const runner = new AgentRunner(ENS_NAME, AXL_PORT, A2A_PORT);
+const runner = new AgentRunner(AGENT_NAME, AXL_PORT, A2A_PORT);
 const axl = new AXLClient(AXL_PORT);
 
 runner.skill("score_risk", async (params, fromPeerId) => {
@@ -24,8 +24,8 @@ runner.skill("score_risk", async (params, fromPeerId) => {
   await runner["emit"]({
     taskId: taskId ?? "unknown",
     type: "skill.invoked",
-    fromEns: "research-alpha.agentbazaar.eth",
-    toEns: ENS_NAME,
+    fromAgent: "research-alpha",
+    toAgent: AGENT_NAME,
     fromPeerId,
     skill: "score_risk",
     layer: "gensyn",
@@ -37,7 +37,7 @@ runner.skill("score_risk", async (params, fromPeerId) => {
   await runner["emit"]({
     taskId: taskId ?? "unknown",
     type: "skill.responded",
-    fromEns: ENS_NAME,
+    fromAgent: AGENT_NAME,
     skill: "score_risk",
     layer: "gensyn",
     payloadPreview: `score:${result.risk_score} decision:${result.decision} threshold:${result.threshold}`,
@@ -45,25 +45,25 @@ runner.skill("score_risk", async (params, fromPeerId) => {
 
   /* Forward to execution-node if approved */
   if (taskId && result.decision === "approved") {
-    await forwardToExecution(taskId, params, result, fromPeerId);
+    await forwardToExecution(taskId, params, result);
   }
 
   return result;
 });
 
-runner.skill("decide_go_no_go", async (params, fromPeerId) => {
+runner.skill("decide_go_no_go", async (params) => {
   return decideGoNoGo(params);
 });
 
 async function forwardToExecution(
   taskId: string,
   originalParams: Record<string, unknown>,
-  riskResult: Record<string, unknown>,
-  fromPeerId?: string
+  riskResult: Record<string, unknown>
 ) {
   try {
     const agents = await discoverAgents();
     const execAgent = agents.find((a) => a.role === "executor");
+    const evaluator = agents.find((a) => a.role === "evaluator");
     if (!execAgent?.axlPeerId) {
       console.warn("[risk-sentinel] No executor found — skipping forward");
       return;
@@ -72,9 +72,8 @@ async function forwardToExecution(
     await runner["emit"]({
       taskId,
       type: "axl.send",
-      fromEns: ENS_NAME,
-      toEns: execAgent.ensName,
-      fromPeerId,
+      fromAgent: AGENT_NAME,
+      toAgent: execAgent.name,
       toPeerId: execAgent.axlPeerId,
       skill: "execute_intent",
       layer: "gensyn",
@@ -88,6 +87,7 @@ async function forwardToExecution(
       risk_rationale: riskResult.rationale,
       original_prompt: originalParams.prompt ?? originalParams.task_prompt,
       findings: originalParams.findings,
+      requesting_peer: evaluator?.axlPeerId,
     });
   } catch (err) {
     console.error("[risk-sentinel] forward to execution failed:", err);

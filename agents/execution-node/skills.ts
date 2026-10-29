@@ -1,15 +1,10 @@
-/**
- * Standalone executeIntent — callable directly (no AXL runner dependency).
- * Used by the pipeline fallback when AXL mesh is unavailable.
- */
-import { KeeperHubClient } from "@/lib/keeperhub/client";
-import { mintAuditSubname } from "@/lib/ens/audit";
+import { StellarTestnetClient } from "@/lib/stellar/client";
 import { appendEvent, updateTaskFromEvent } from "@/lib/store/tasks";
 import bus from "@/lib/events/bus";
 import { nanoid } from "nanoid";
 import type { CoordinationEvent } from "@/lib/types";
 
-const ENS_NAME = "execution-node.agentbazaar.eth";
+const AGENT_NAME = "execution-node";
 
 function emit(event: Omit<CoordinationEvent, "id" | "timestamp">): void {
   const full: CoordinationEvent = {
@@ -23,83 +18,80 @@ function emit(event: Omit<CoordinationEvent, "id" | "timestamp">): void {
 }
 
 export async function executeIntent(params: Record<string, unknown>): Promise<void> {
-  const taskId = params.task_id as string;
-  const keeperhubApiKey = process.env.KEEPERHUB_API_KEY ?? "";
-  const keeperhubApiUrl = process.env.KEEPERHUB_API_URL ?? "https://app.keeperhub.com/api";
-  const workflowId = process.env.KEEPERHUB_WORKFLOW_ID ?? "";
-
-  const keeperhub = new KeeperHubClient(keeperhubApiKey, keeperhubApiUrl);
+  const taskId = String(params.task_id ?? "unknown");
+  const participants = ["research-alpha", "risk-sentinel", AGENT_NAME];
+  const client = new StellarTestnetClient(
+    process.env.STELLAR_EXECUTOR_SECRET ?? "",
+    process.env.STELLAR_HORIZON_URL
+  );
 
   emit({
     taskId,
-    type: "ens.authorized",
-    fromEns: ENS_NAME,
-    layer: "ens",
-    payloadPreview: `ENS role check PASSED: agent.role=evaluator`,
+    type: "stellar.authorized",
+    fromAgent: AGENT_NAME,
+    layer: "stellar",
+    payloadPreview: "Stellar account data role check PASSED: agent.role=evaluator",
   });
 
   emit({
     taskId,
     type: "execution.requested",
-    fromEns: ENS_NAME,
-    layer: "keeperhub",
-    payloadPreview: `POST /workflow/${workflowId}/execute`,
+    fromAgent: AGENT_NAME,
+    layer: "stellar",
+    payloadPreview: "Signing Stellar Testnet XLM payment + SHA-256 audit data",
   });
 
-  const triggered = await keeperhub.triggerWorkflow({
-    workflowId,
-    inputs: { task_id: taskId, risk_score: params.risk_score },
+  const result = await client.settleAndRecordAudit({
+    taskId,
+    destination: process.env.STELLAR_EXECUTION_DESTINATION ?? "",
+    amountXlm: process.env.STELLAR_EXECUTION_AMOUNT_XLM ?? "0.0000001",
+    participants,
+    riskScore: params.risk_score as number | undefined,
+    riskDecision: "approved",
+    outcome: "Agent risk policy approved Stellar Testnet settlement",
   });
-
-  const run =
-    triggered.status === "running" || triggered.status === "pending"
-      ? await keeperhub.pollUntilDone(workflowId, triggered.id, 120_000)
-      : triggered;
 
   emit({
     taskId,
     type: "execution.confirmed",
-    fromEns: ENS_NAME,
-    layer: "keeperhub",
-    payloadPreview: `tx ${run.txHash?.slice(0, 14) ?? run.id} — status: ${run.status}`,
+    fromAgent: AGENT_NAME,
+    layer: "stellar",
+    payloadPreview: `tx ${result.txHash.slice(0, 14)}… confirmed in ledger ${result.ledger}`,
     data: {
-      workflowRunId: run.id,
-      txHash: run.txHash,
-      blockNumber: run.blockNumber,
-      gasUsed: run.gasUsed,
-      status: run.status,
+      operationId: result.operationId,
+      txHash: result.txHash,
+      ledger: result.ledger,
+      feeCharged: result.feeCharged,
+      status: "succeeded",
+      logs: [
+        `source ${result.sourceAccount}`,
+        `destination ${result.destinationAccount}`,
+        `payment ${result.amountXlm} XLM`,
+        `audit key ${result.auditKey}`,
+        `ledger ${result.ledger}`,
+      ],
     },
   });
 
-  const auditSubname = await mintAuditSubname({
+  emit({
     taskId,
-    participants: [
-      "research-alpha.agentbazaar.eth",
-      "risk-sentinel.agentbazaar.eth",
-      ENS_NAME,
-    ],
-    riskScore: params.risk_score as number | undefined,
-    riskDecision: "approved",
-    txHash: run.txHash,
-    workflowRunId: run.id,
-    outcome: `KeeperHub workflow ${run.status}`,
-    completedAt: new Date().toISOString(),
+    type: "audit.recorded",
+    fromAgent: AGENT_NAME,
+    layer: "stellar",
+    payloadPreview: `${result.auditKey} recorded with SHA-256 digest`,
+    data: { auditKey: result.auditKey, txHash: result.txHash },
   });
-
-  if (auditSubname) {
-    emit({
-      taskId,
-      type: "audit.minted",
-      layer: "ens",
-      payloadPreview: `${auditSubname} minted with audit text records`,
-    });
-  }
 
   emit({
     taskId,
     type: "task.completed",
     layer: "system",
-    payloadPreview: `Execution pipeline complete`,
-    data: { auditSubname, workflowRunId: run.id, txHash: run.txHash },
+    payloadPreview: "Stellar Testnet execution pipeline complete",
+    data: {
+      auditKey: result.auditKey,
+      operationId: result.operationId,
+      txHash: result.txHash,
+      ledger: result.ledger,
+    },
   });
 }

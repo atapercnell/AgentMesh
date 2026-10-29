@@ -11,14 +11,14 @@
 import "dotenv/config";
 import { AgentRunner } from "@/agents/shared/runner";
 import { AXLClient } from "@/lib/axl/client";
-import { discoverAgents } from "@/lib/ens/registry";
+import { discoverAgents } from "@/lib/stellar/registry";
 import { analyzeToken, gatherContext } from "./skills";
 
-const ENS_NAME = "research-alpha.agentbazaar.eth";
+const AGENT_NAME = "research-alpha";
 const AXL_PORT = 9003;
 const A2A_PORT = 8003;
 
-const runner = new AgentRunner(ENS_NAME, AXL_PORT, A2A_PORT);
+const runner = new AgentRunner(AGENT_NAME, AXL_PORT, A2A_PORT);
 const axl = new AXLClient(AXL_PORT);
 
 /* Shared task context passed between skills when in a multi-step pipeline */
@@ -30,8 +30,8 @@ runner.skill("analyze_token", async (params, fromPeerId) => {
   await runner["emit"]({
     taskId: taskId ?? "unknown",
     type: "skill.invoked",
-    fromEns: "orchestrator.agentbazaar.eth",
-    toEns: ENS_NAME,
+    fromAgent: "orchestrator",
+    toAgent: AGENT_NAME,
     fromPeerId,
     skill: "analyze_token",
     layer: "gensyn",
@@ -43,7 +43,7 @@ runner.skill("analyze_token", async (params, fromPeerId) => {
   await runner["emit"]({
     taskId: taskId ?? "unknown",
     type: "skill.responded",
-    fromEns: ENS_NAME,
+    fromAgent: AGENT_NAME,
     skill: "analyze_token",
     layer: "gensyn",
     payloadPreview: `token:${findings.token} sentiment:${findings.sentiment} volatility:${findings.volatility24h}`,
@@ -64,8 +64,8 @@ runner.skill("gather_context", async (params, fromPeerId) => {
   await runner["emit"]({
     taskId: taskId ?? "unknown",
     type: "skill.invoked",
-    fromEns: "orchestrator.agentbazaar.eth",
-    toEns: ENS_NAME,
+    fromAgent: "orchestrator",
+    toAgent: AGENT_NAME,
     fromPeerId,
     skill: "gather_context",
     layer: "gensyn",
@@ -91,8 +91,8 @@ async function forwardToRisk(
     await runner["emit"]({
       taskId,
       type: "axl.send",
-      fromEns: ENS_NAME,
-      toEns: riskAgent.ensName,
+      fromAgent: AGENT_NAME,
+      toAgent: riskAgent.name,
       fromPeerId,
       toPeerId: riskAgent.axlPeerId,
       skill: "score_risk",

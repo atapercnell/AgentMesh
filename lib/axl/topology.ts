@@ -3,7 +3,7 @@
  * Converts the raw AXL /topology response into our TopologySnapshot schema.
  */
 import { AXLClient } from "./client";
-import { peerIdToEnsName } from "@/lib/ens/registry";
+import { peerIdToAgentName } from "@/lib/stellar/registry";
 import type { TopologySnapshot } from "@/lib/types";
 
 const orchestrator = new AXLClient(9002);
@@ -13,10 +13,10 @@ export async function getTopologySnapshot(): Promise<TopologySnapshot | null> {
     const raw = await orchestrator.getTopology();
     const peers = await Promise.all(
       (raw.peers ?? []).map(async (p) => {
-        const ensName = await peerIdToEnsName(p.public_key).catch(() => undefined);
+        const agentName = await peerIdToAgentName(p.public_key).catch(() => undefined);
         return {
           peerId: p.public_key,
-          ensName,
+          agentName,
           hops: 1,
           reachable: true,
           lastSeen: p.last_seen ?? new Date().toISOString(),

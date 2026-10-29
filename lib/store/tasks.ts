@@ -77,28 +77,29 @@ export function updateTaskFromEvent(event: CoordinationEvent): void {
       if (event.data) {
         const d = event.data as Record<string, unknown>;
         task.executionTxHash = d.txHash as string | undefined;
-        task.executionWorkflowRun = d.workflowRunId as string | undefined;
+        task.executionLedger = d.ledger as number | undefined;
       }
       task.status = "execution-complete";
       break;
     case "execution.failed":
       task.status = "failed";
       break;
-    case "audit.minted":
-      task.auditSubname = event.payloadPreview?.split(" ")[0];
+    case "audit.recorded":
+      task.auditKey = event.payloadPreview?.split(" ")[0];
       break;
     case "task.completed":
       task.status = "execution-complete";
       if (event.data) {
         const d = event.data as Record<string, unknown>;
-        if (d.auditSubname) task.auditSubname = d.auditSubname as string;
+        if (d.auditKey) task.auditKey = d.auditKey as string;
+        if (d.ledger) task.executionLedger = d.ledger as number;
         if (d.txHash) task.executionTxHash = d.txHash as string;
       }
       break;
   }
 
-  if (event.fromEns && !task.participants.includes(event.fromEns)) {
-    task.participants.push(event.fromEns);
+  if (event.fromAgent && !task.participants.includes(event.fromAgent)) {
+    task.participants.push(event.fromAgent);
   }
 
   writeDB(db);

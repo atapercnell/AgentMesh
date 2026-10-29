@@ -1,26 +1,31 @@
-import "dotenv/config";
+import { config } from "dotenv";
 import express from "express";
 import { nanoid } from "nanoid";
-import { discoverAgents } from "@/lib/ens/registry";
+import { discoverAgents } from "@/lib/stellar/registry";
+import { StellarTestnetClient } from "@/lib/stellar/client";
 import { analyzeToken } from "@/agents/research-alpha/skills";
 import { scoreRisk } from "@/agents/risk-sentinel/skills";
-import { KeeperHubClient } from "@/lib/keeperhub/client";
-import { mintAuditSubname } from "@/lib/ens/audit";
-import type { Task, TaskCreateInput, CoordinationEvent, ExecutionResult } from "@/lib/types";
+import type {
+  CoordinationEvent,
+  ExecutionResult,
+  Task,
+  TaskCreateInput,
+} from "@/lib/types";
 import { TaskCreateInputSchema } from "@/lib/types";
 
-const EXECUTION_ENS = "execution-node.agentbazaar.eth";
+config({ path: ".env.local" });
+config();
 
+const ORCHESTRATOR = "orchestrator";
+const EXECUTOR = "execution-node";
 const app = express();
 app.use(express.json());
-
 app.use((_req, res, next) => {
   res.header("Access-Control-Allow-Origin", "*");
   res.header("Access-Control-Allow-Headers", "Content-Type");
   next();
 });
 
-/* ── In-process task store ───────────────────────────────────────────────── */
 type TaskRecord = {
   task: Task;
   events: CoordinationEvent[];
@@ -42,18 +47,18 @@ function emit(event: Omit<CoordinationEvent, "id" | "timestamp">): void {
     record.task.updatedAt = full.timestamp;
     updateStatus(record.task, full);
     if (full.type === "execution.confirmed" && full.data) {
-      const d = full.data as Record<string, unknown>;
+      const data = full.data as Record<string, unknown>;
       record.execution = {
         taskId: full.taskId,
-        workflowId: process.env.KEEPERHUB_WORKFLOW_ID ?? "",
-        workflowRunId: (d.workflowRunId as string) ?? "",
-        txHash: d.txHash as string | undefined,
-        blockNumber: d.blockNumber as number | undefined,
-        gasUsed: d.gasUsed as string | undefined,
+        operationId: String(data.operationId ?? ""),
+        txHash: data.txHash as string | undefined,
+        ledger: data.ledger as number | undefined,
+        feeCharged: data.feeCharged as string | undefined,
         status: "succeeded",
-        logs: (d.logs as string[]) ?? [],
-        chain: "base-sepolia",
+        logs: (data.logs as string[]) ?? [],
+        chain: "stellar-testnet",
         startedAt: full.timestamp,
+        completedAt: full.timestamp,
       };
     }
   }
@@ -62,48 +67,62 @@ function emit(event: Omit<CoordinationEvent, "id" | "timestamp">): void {
 
 function updateStatus(task: Task, event: CoordinationEvent): void {
   switch (event.type) {
-    case "task.submitted": task.status = "submitted"; break;
-    case "discovery.completed": if (task.status === "submitted") task.status = "discovering"; break;
-    case "skill.invoked": if (task.status === "submitted" || task.status === "discovering") task.status = "coordinating"; break;
+    case "task.submitted":
+      task.status = "submitted";
+      break;
+    case "discovery.completed":
+      if (task.status === "submitted") task.status = "discovering";
+      break;
+    case "skill.invoked":
+      if (task.status === "submitted" || task.status === "discovering") {
+        task.status = "coordinating";
+      }
+      break;
     case "skill.responded":
       if (event.skill === "score_risk" && event.data) {
-        const d = event.data as Record<string, unknown>;
-        task.riskScore = d.risk_score as number | undefined;
-        task.riskDecision = (d.decision === "approved" || d.decision === "rejected") ? d.decision : undefined;
-        if (d.rationale) task.finalSummary = d.rationale as string;
+        const data = event.data as Record<string, unknown>;
+        task.riskScore = data.risk_score as number | undefined;
+        task.riskDecision =
+          data.decision === "approved" || data.decision === "rejected"
+            ? data.decision
+            : undefined;
+        if (data.rationale) task.finalSummary = String(data.rationale);
       }
       break;
-    case "execution.requested": task.status = "execution-pending"; break;
-    case "execution.confirmed":
+    case "execution.requested":
+      task.status = "execution-pending";
+      break;
+    case "execution.confirmed": {
       task.status = "execution-complete";
-      if (event.data) {
-        const d = event.data as Record<string, unknown>;
-        task.executionTxHash = d.txHash as string | undefined;
-        task.executionWorkflowRun = d.workflowRunId as string | undefined;
-      }
+      const data = event.data as Record<string, unknown> | undefined;
+      task.executionTxHash = data?.txHash as string | undefined;
+      task.executionLedger = data?.ledger as number | undefined;
       break;
-    case "execution.failed": task.status = "failed"; break;
-    case "audit.minted": task.auditSubname = event.payloadPreview?.split(" ")[0]; break;
+    }
+    case "audit.recorded":
+      task.auditKey = (event.data?.auditKey as string | undefined) ??
+        event.payloadPreview?.split(" ")[0];
+      break;
+    case "execution.failed":
+      task.status = "failed";
+      break;
     case "task.completed":
       task.status = "execution-complete";
-      if (event.data) {
-        const d = event.data as Record<string, unknown>;
-        if (d.auditSubname) task.auditSubname = d.auditSubname as string;
-        if (d.txHash) task.executionTxHash = d.txHash as string;
-      }
       break;
   }
-  if (event.fromEns && !task.participants.includes(event.fromEns)) {
-    task.participants.push(event.fromEns);
+
+  if (event.fromAgent && !task.participants.includes(event.fromAgent)) {
+    task.participants.push(event.fromAgent);
   }
 }
 
-/* ── Routes ──────────────────────────────────────────────────────────────── */
-app.get("/health", (_req, res) => res.json({ ok: true }));
+app.get("/health", (_req, res) =>
+  res.json({ ok: true, network: "stellar-testnet", event: "Stellar Meridian 2026" })
+);
 
 app.get("/tasks", (_req, res) => {
   const tasks = [...store.values()]
-    .map((r) => r.task)
+    .map((record) => record.task)
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   res.json({ tasks });
 });
@@ -111,10 +130,10 @@ app.get("/tasks", (_req, res) => {
 app.get("/tasks/:id", (req, res) => {
   const record = store.get(req.params.id);
   if (!record) return res.status(404).json({ error: "not_found" });
-  res.json({ task: record.task, events: record.events, execution: record.execution });
+  return res.json(record);
 });
 
-app.post("/tasks", async (req, res) => {
+app.post("/tasks", (req, res) => {
   const parsed = TaskCreateInputSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: "invalid_input", issues: parsed.error.issues });
@@ -133,45 +152,35 @@ app.post("/tasks", async (req, res) => {
     updatedAt: now,
     participants: [],
   };
-
   store.set(id, {
     task,
-    events: [{
-      id: `${id}-init`,
-      taskId: id,
-      type: "task.submitted",
-      timestamp: now,
-      layer: "system",
-      payloadPreview: `New ${input.category} task accepted`,
-    }],
+    events: [
+      {
+        id: `${id}-init`,
+        taskId: id,
+        type: "task.submitted",
+        timestamp: now,
+        layer: "system",
+        payloadPreview: `New ${input.category} task accepted`,
+      },
+    ],
     execution: null,
   });
-
   res.status(201).json({ task });
-
-  runPipeline(id, task).catch((err) =>
-    console.error("[pipeline] unhandled:", err)
-  );
+  runPipeline(id, task).catch((error) => console.error("[pipeline]", error));
 });
 
-/* SSE */
 app.get("/stream/:taskId", (req, res) => {
   const { taskId } = req.params;
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
-
-  const record = store.get(taskId);
-  if (record) {
-    for (const ev of record.events) {
-      res.write(`data: ${JSON.stringify(ev)}\n\n`);
-    }
+  for (const event of store.get(taskId)?.events ?? []) {
+    res.write(`data: ${JSON.stringify(event)}\n\n`);
   }
-
   const send = (data: string) => res.write(`data: ${data}\n\n`);
   if (!sseClients.has(taskId)) sseClients.set(taskId, new Set());
-  sseClients.get(taskId)!.add(send);
-
+  sseClients.get(taskId)?.add(send);
   const ping = setInterval(() => res.write(": ping\n\n"), 15_000);
   req.on("close", () => {
     clearInterval(ping);
@@ -179,111 +188,167 @@ app.get("/stream/:taskId", (req, res) => {
   });
 });
 
-/* ── Pipeline ────────────────────────────────────────────────────────────── */
-const ORCHESTRATOR_ENS = "orchestrator.agentbazaar.eth";
-
 async function runPipeline(taskId: string, task: Task): Promise<void> {
-  emit({ taskId, type: "discovery.completed", fromEns: ORCHESTRATOR_ENS, layer: "ens", payloadPreview: "Discovering agents via ENS subname registry…" });
+  emit({
+    taskId,
+    type: "discovery.completed",
+    fromAgent: ORCHESTRATOR,
+    layer: "stellar",
+    payloadPreview: "Reading agent identities from Stellar Testnet account data",
+  });
 
-  let agents;
-  try {
-    agents = await discoverAgents();
-  } catch (err) {
-    emit({ taskId, type: "execution.failed", fromEns: ORCHESTRATOR_ENS, layer: "ens", payloadPreview: `ENS discovery failed: ${err instanceof Error ? err.message : "unknown"}` });
-    return;
-  }
-
-  const researcher = agents.find((a) => a.role === "researcher");
-  const sentinel = agents.find((a) => a.role === "evaluator");
-  const executor = agents.find((a) => a.role === "executor");
-
-  if (!researcher || !sentinel || !executor) {
-    emit({ taskId, type: "execution.failed", fromEns: ORCHESTRATOR_ENS, layer: "ens", payloadPreview: "Missing required agents in ENS registry" });
-    return;
-  }
-
-  emit({ taskId, type: "discovery.completed", fromEns: ORCHESTRATOR_ENS, layer: "ens", payloadPreview: `Resolved ${agents.length} agents: ${agents.map((a) => a.ensName).join(", ")}` });
-
-  /* Research */
-  emit({ taskId, type: "skill.invoked", fromEns: ORCHESTRATOR_ENS, toEns: researcher.ensName, skill: "analyze_token", layer: "gensyn", payloadPreview: `Invoking analyze_token on ${researcher.ensName}` });
-
-  let researchResult: Record<string, unknown>;
-  try {
-    researchResult = await analyzeToken({ task_id: taskId, prompt: task.prompt, category: task.category }) as Record<string, unknown>;
-    emit({ taskId, type: "skill.responded", fromEns: researcher.ensName, skill: "analyze_token", layer: "gensyn", payloadPreview: `Research complete: sentiment=${researchResult.sentiment ?? "?"}, volatility=${researchResult.volatility24h ?? "?"}`, data: researchResult });
-  } catch (err) {
-    emit({ taskId, type: "execution.failed", fromEns: researcher.ensName, layer: "gensyn", payloadPreview: `research-alpha error: ${err instanceof Error ? err.message : "failed"}` });
-    return;
-  }
-
-  /* Risk */
-  emit({ taskId, type: "skill.invoked", fromEns: ORCHESTRATOR_ENS, toEns: sentinel.ensName, skill: "score_risk", layer: "gensyn", payloadPreview: `Forwarding findings to ${sentinel.ensName} for risk scoring` });
-
-  let riskResult: Record<string, unknown>;
-  try {
-    riskResult = await scoreRisk({ task_id: taskId, findings: researchResult, threshold: 6.0 }) as Record<string, unknown>;
-    emit({ taskId, type: "skill.responded", fromEns: sentinel.ensName, skill: "score_risk", layer: "gensyn", payloadPreview: `Risk score: ${riskResult.risk_score ?? "?"}/10 — decision: ${riskResult.decision ?? "?"}`, data: riskResult });
-  } catch (err) {
-    emit({ taskId, type: "execution.failed", fromEns: sentinel.ensName, layer: "gensyn", payloadPreview: `risk-sentinel error: ${err instanceof Error ? err.message : "failed"}` });
-    return;
-  }
-
-  if (riskResult.decision !== "approved") {
-    emit({ taskId, type: "execution.failed", fromEns: sentinel.ensName, layer: "keeperhub", payloadPreview: `Risk rejected (score ${riskResult.risk_score}/10 < 6.0 threshold)` });
-    emit({ taskId, type: "task.completed", layer: "system", payloadPreview: "Task completed: no-go decision from risk-sentinel" });
-    return;
-  }
-
-  /* Execution */
-  emit({ taskId, type: "skill.invoked", fromEns: ORCHESTRATOR_ENS, toEns: executor.ensName, skill: "execute_intent", layer: "gensyn", payloadPreview: `Risk approved (${riskResult.risk_score}/10) — invoking execute_intent` });
-  emit({ taskId, type: "ens.authorized", fromEns: EXECUTION_ENS, layer: "ens", payloadPreview: "ENS role check PASSED: agent.role=evaluator" });
-  emit({ taskId, type: "execution.requested", fromEns: EXECUTION_ENS, layer: "keeperhub", payloadPreview: `POST /workflow/${process.env.KEEPERHUB_WORKFLOW_ID}/execute` });
-
-  try {
-    const keeperhub = new KeeperHubClient(
-      process.env.KEEPERHUB_API_KEY ?? "",
-      process.env.KEEPERHUB_API_URL ?? "https://app.keeperhub.com/api",
-    );
-    const workflowId = process.env.KEEPERHUB_WORKFLOW_ID ?? "";
-
-    const triggered = await keeperhub.triggerWorkflow({
-      workflowId,
-      inputs: { task_id: taskId, risk_score: riskResult.risk_score },
+  const agents = await discoverAgents();
+  const researcher = agents.find((agent) => agent.role === "researcher");
+  const evaluator = agents.find((agent) => agent.role === "evaluator");
+  const executor = agents.find((agent) => agent.role === "executor");
+  if (!researcher || !evaluator || !executor) {
+    emit({
+      taskId,
+      type: "execution.failed",
+      fromAgent: ORCHESTRATOR,
+      layer: "stellar",
+      payloadPreview: "Stellar registry is missing a required agent role",
     });
+    return;
+  }
 
-    const run = triggered.status === "running" || triggered.status === "pending"
-      ? await keeperhub.pollUntilDone(workflowId, triggered.id, 120_000)
-      : triggered;
+  emit({
+    taskId,
+    type: "skill.invoked",
+    fromAgent: ORCHESTRATOR,
+    toAgent: researcher.name,
+    skill: "analyze_token",
+    layer: "gensyn",
+    payloadPreview: `Invoking analyze_token on ${researcher.name}`,
+  });
+  const research = (await analyzeToken({
+    task_id: taskId,
+    prompt: task.prompt,
+    category: task.category,
+  })) as Record<string, unknown>;
+  emit({
+    taskId,
+    type: "skill.responded",
+    fromAgent: researcher.name,
+    skill: "analyze_token",
+    layer: "gensyn",
+    payloadPreview: `Research complete: sentiment=${research.sentiment ?? "?"}`,
+    data: research,
+  });
 
+  emit({
+    taskId,
+    type: "skill.invoked",
+    fromAgent: ORCHESTRATOR,
+    toAgent: evaluator.name,
+    skill: "score_risk",
+    layer: "gensyn",
+    payloadPreview: "Forwarding findings for risk scoring",
+  });
+  const risk = (await scoreRisk({
+    task_id: taskId,
+    findings: research,
+    threshold: 6,
+  })) as Record<string, unknown>;
+  emit({
+    taskId,
+    type: "skill.responded",
+    fromAgent: evaluator.name,
+    skill: "score_risk",
+    layer: "gensyn",
+    payloadPreview: `Risk score ${risk.risk_score ?? "?"}/10 — ${risk.decision ?? "?"}`,
+    data: risk,
+  });
+
+  if (risk.decision !== "approved") {
+    emit({
+      taskId,
+      type: "task.completed",
+      fromAgent: evaluator.name,
+      layer: "system",
+      payloadPreview: "Task completed without settlement: risk policy rejected it",
+    });
+    return;
+  }
+
+  emit({
+    taskId,
+    type: "stellar.authorized",
+    fromAgent: EXECUTOR,
+    layer: "stellar",
+    payloadPreview: `Stellar registry confirms ${evaluator.name} is an evaluator`,
+  });
+  emit({
+    taskId,
+    type: "execution.requested",
+    fromAgent: EXECUTOR,
+    layer: "stellar",
+    payloadPreview: "Signing XLM payment and audit digest for Stellar Testnet",
+  });
+
+  try {
+    const client = new StellarTestnetClient(
+      process.env.STELLAR_EXECUTOR_SECRET ?? "",
+      process.env.STELLAR_HORIZON_URL
+    );
+    const result = await client.settleAndRecordAudit({
+      taskId,
+      destination: process.env.STELLAR_EXECUTION_DESTINATION ?? "",
+      amountXlm: process.env.STELLAR_EXECUTION_AMOUNT_XLM ?? "0.0000001",
+      participants: [researcher.name, evaluator.name, executor.name],
+      riskScore: risk.risk_score as number | undefined,
+      riskDecision: "approved",
+      outcome: "Agent risk policy approved Stellar Testnet settlement",
+    });
     emit({
       taskId,
       type: "execution.confirmed",
-      fromEns: EXECUTION_ENS,
-      layer: "keeperhub",
-      payloadPreview: `tx ${run.txHash?.slice(0, 14) ?? run.id} — status: ${run.status}`,
-      data: { workflowRunId: run.id, txHash: run.txHash, blockNumber: run.blockNumber, gasUsed: run.gasUsed, status: run.status },
+      fromAgent: EXECUTOR,
+      layer: "stellar",
+      payloadPreview: `tx ${result.txHash.slice(0, 14)}… confirmed in ledger ${result.ledger}`,
+      data: {
+        operationId: result.operationId,
+        txHash: result.txHash,
+        ledger: result.ledger,
+        feeCharged: result.feeCharged,
+        logs: [
+          `payment ${result.amountXlm} XLM`,
+          `audit key ${result.auditKey}`,
+          `ledger ${result.ledger}`,
+        ],
+      },
     });
-
-    const auditSubname = await mintAuditSubname({
+    emit({
       taskId,
-      participants: ["research-alpha.agentbazaar.eth", "risk-sentinel.agentbazaar.eth", EXECUTION_ENS],
-      riskScore: riskResult.risk_score as number | undefined,
-      riskDecision: "approved",
-      txHash: run.txHash,
-      workflowRunId: run.id,
-      outcome: `KeeperHub workflow ${run.status}`,
-      completedAt: new Date().toISOString(),
+      type: "audit.recorded",
+      fromAgent: EXECUTOR,
+      layer: "stellar",
+      payloadPreview: `${result.auditKey} recorded with SHA-256 digest`,
+      data: { auditKey: result.auditKey, txHash: result.txHash },
     });
-
-    if (auditSubname) {
-      emit({ taskId, type: "audit.minted", layer: "ens", payloadPreview: `${auditSubname} minted with audit text records` });
-    }
-
-    emit({ taskId, type: "task.completed", layer: "system", payloadPreview: "Execution pipeline complete", data: { auditSubname, workflowRunId: run.id, txHash: run.txHash } });
-  } catch (err) {
-    emit({ taskId, type: "execution.failed", fromEns: EXECUTION_ENS, layer: "keeperhub", payloadPreview: err instanceof Error ? err.message : "Execution error" });
+    emit({
+      taskId,
+      type: "task.completed",
+      layer: "system",
+      payloadPreview: "Stellar Testnet execution pipeline complete",
+      data: {
+        auditKey: result.auditKey,
+        txHash: result.txHash,
+        ledger: result.ledger,
+      },
+    });
+  } catch (error) {
+    emit({
+      taskId,
+      type: "execution.failed",
+      fromAgent: EXECUTOR,
+      layer: "stellar",
+      payloadPreview: error instanceof Error ? error.message : "Stellar execution failed",
+    });
   }
 }
 
-const PORT = process.env.PORT ?? 4000;
-app.listen(PORT, () => console.log(`[server] AgentMesh backend on :${PORT}`));
+const port = process.env.PORT ?? 4000;
+app.listen(port, () =>
+  console.log(`[server] AgentMesh Stellar Testnet backend on :${port}`)
+);

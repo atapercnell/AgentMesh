@@ -9,21 +9,15 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: NAMESPACE_API_KEY
+      - key: STELLAR_HORIZON_URL
+        value: https://horizon-testnet.stellar.org
+      - key: STELLAR_AGENT_ACCOUNTS
         sync: false
-      - key: NAMESPACE_API_URL
-        value: https://dev.namespace.ninja
-      - key: AGENT_BAZAAR_ENS
-        value: agentbazaar.eth
-      - key: AGENT_BAZAAR_AUDIT_ENS
-        value: agentbazaar.eth
-      - key: ENS_TESTNET
-        value: "false"
-      - key: KEEPERHUB_API_KEY
+      - key: STELLAR_EXECUTOR_SECRET
         sync: false
-      - key: KEEPERHUB_API_URL
-        value: https://app.keeperhub.com/api
-      - key: KEEPERHUB_WORKFLOW_ID
-        value: 7zde3uktt1ewt8ggelh29
+      - key: STELLAR_EXECUTION_DESTINATION
+        sync: false
+      - key: STELLAR_EXECUTION_AMOUNT_XLM
+        value: "0.0000001"
       - key: GROQ_API_KEY
         sync: false

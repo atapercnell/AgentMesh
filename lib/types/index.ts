@@ -1,9 +1,6 @@
 import { z } from "zod";
 
-/* ============================================================================
- * Agent — an ENS-identified AI service running its own AXL node.
- * ============================================================================ */
-
+/* Agent — a Stellar-account identity running its own AXL node. */
 export const AgentRoleSchema = z.enum(["researcher", "evaluator", "executor"]);
 export type AgentRole = z.infer<typeof AgentRoleSchema>;
 
@@ -17,8 +14,8 @@ export const AgentCapabilitySchema = z.enum([
 export type AgentCapability = z.infer<typeof AgentCapabilitySchema>;
 
 export const AgentSchema = z.object({
-  ensName: z.string(),
-  address: z.string().regex(/^0x[a-fA-F0-9]{40}$/).optional(),
+  name: z.string(),
+  stellarAccount: z.string().regex(/^G[A-Z2-7]{55}$/),
   description: z.string(),
   role: AgentRoleSchema,
   capabilities: z.array(AgentCapabilitySchema),
@@ -31,10 +28,6 @@ export const AgentSchema = z.object({
   online: z.boolean().default(true),
 });
 export type Agent = z.infer<typeof AgentSchema>;
-
-/* ============================================================================
- * Task — the unit of work submitted by a user.
- * ============================================================================ */
 
 export const TaskCategorySchema = z.enum([
   "research",
@@ -62,12 +55,12 @@ export const TaskSchema = z.object({
   status: TaskStatusSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
-  participants: z.array(z.string()).default([]), // ENS names
+  participants: z.array(z.string()).default([]),
   riskScore: z.number().min(0).max(10).optional(),
   riskDecision: z.enum(["approved", "rejected"]).optional(),
   executionTxHash: z.string().optional(),
-  executionWorkflowRun: z.string().optional(),
-  auditSubname: z.string().optional(),
+  executionLedger: z.number().optional(),
+  auditKey: z.string().optional(),
   finalSummary: z.string().optional(),
 });
 export type Task = z.infer<typeof TaskSchema>;
@@ -79,11 +72,6 @@ export const TaskCreateInputSchema = z.object({
 });
 export type TaskCreateInput = z.infer<typeof TaskCreateInputSchema>;
 
-/* ============================================================================
- * Coordination events — every message that flows over AXL between agents,
- * captured for the live timeline UI.
- * ============================================================================ */
-
 export const CoordinationEventTypeSchema = z.enum([
   "task.submitted",
   "discovery.completed",
@@ -91,11 +79,11 @@ export const CoordinationEventTypeSchema = z.enum([
   "axl.recv",
   "skill.invoked",
   "skill.responded",
-  "ens.authorized",
+  "stellar.authorized",
   "execution.requested",
   "execution.confirmed",
   "execution.failed",
-  "audit.minted",
+  "audit.recorded",
   "task.completed",
 ]);
 export type CoordinationEventType = z.infer<typeof CoordinationEventTypeSchema>;
@@ -104,21 +92,17 @@ export const CoordinationEventSchema = z.object({
   id: z.string(),
   taskId: z.string(),
   type: CoordinationEventTypeSchema,
-  fromEns: z.string().optional(),
-  toEns: z.string().optional(),
+  fromAgent: z.string().optional(),
+  toAgent: z.string().optional(),
   fromPeerId: z.string().optional(),
   toPeerId: z.string().optional(),
   skill: z.string().optional(),
   payloadPreview: z.string().optional(),
   data: z.record(z.string(), z.unknown()).optional(),
   timestamp: z.string(),
-  layer: z.enum(["ens", "gensyn", "keeperhub", "system"]).default("gensyn"),
+  layer: z.enum(["stellar", "gensyn", "system"]).default("gensyn"),
 });
 export type CoordinationEvent = z.infer<typeof CoordinationEventSchema>;
-
-/* ============================================================================
- * Execution result — KeeperHub workflow outcome
- * ============================================================================ */
 
 export const ExecutionStatusSchema = z.enum([
   "queued",
@@ -131,13 +115,12 @@ export type ExecutionStatus = z.infer<typeof ExecutionStatusSchema>;
 
 export const ExecutionResultSchema = z.object({
   taskId: z.string(),
-  workflowId: z.string(),
-  workflowRunId: z.string(),
+  operationId: z.string(),
   status: ExecutionStatusSchema,
   txHash: z.string().optional(),
-  blockNumber: z.number().optional(),
-  gasUsed: z.string().optional(),
-  chain: z.string().default("base-sepolia"),
+  ledger: z.number().optional(),
+  feeCharged: z.string().optional(),
+  chain: z.literal("stellar-testnet").default("stellar-testnet"),
   startedAt: z.string(),
   completedAt: z.string().optional(),
   logs: z.array(z.string()).default([]),
@@ -145,13 +128,9 @@ export const ExecutionResultSchema = z.object({
 });
 export type ExecutionResult = z.infer<typeof ExecutionResultSchema>;
 
-/* ============================================================================
- * AXL topology snapshot — surfaced from GET /topology
- * ============================================================================ */
-
 export const TopologyPeerSchema = z.object({
   peerId: z.string(),
-  ensName: z.string().optional(),
+  agentName: z.string().optional(),
   hops: z.number().int().nonnegative(),
   reachable: z.boolean(),
   lastSeen: z.string().optional(),

@@ -23,7 +23,7 @@ export class AgentRunner {
   private server = createServer(this.handleRequest.bind(this));
 
   constructor(
-    protected readonly ensName: string,
+    protected readonly agentName: string,
     protected readonly axlPort: number,
     protected readonly a2aPort: number
   ) {}
@@ -39,11 +39,11 @@ export class AgentRunner {
     this.server.listen(this.a2aPort, "127.0.0.1", () => {
       const names = [...this.skills.keys()].join(", ");
       console.log(
-        `[${this.ensName}] A2A server listening on :${this.a2aPort} (skills: ${names})`
+        `[${this.agentName}] A2A server listening on :${this.a2aPort} (skills: ${names})`
       );
     });
     this.server.on("error", (err) => {
-      console.error(`[${this.ensName}] A2A server error:`, err);
+      console.error(`[${this.agentName}] A2A server error:`, err);
     });
   }
 
@@ -125,7 +125,7 @@ export class AgentRunner {
 
     const handler = this.skills.get(skill);
     if (!handler) {
-      console.warn(`[${this.ensName}] Unknown skill: ${skill}`);
+      console.warn(`[${this.agentName}] Unknown skill: ${skill}`);
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(
         JSON.stringify({
@@ -137,7 +137,7 @@ export class AgentRunner {
       return;
     }
 
-    console.log(`[${this.ensName}] ← ${skill} (from ${fromPeerId?.slice(0, 12) ?? "?"}…)`);
+    console.log(`[${this.agentName}] ← ${skill} (from ${fromPeerId?.slice(0, 12) ?? "?"}…)`);
 
     try {
       const result = await handler(skillParams, fromPeerId);
@@ -149,9 +149,9 @@ export class AgentRunner {
           result,
         })
       );
-      console.log(`[${this.ensName}] → ${skill} responded`);
+      console.log(`[${this.agentName}] → ${skill} responded`);
     } catch (err) {
-      console.error(`[${this.ensName}] ${skill} error:`, err);
+      console.error(`[${this.agentName}] ${skill} error:`, err);
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(
         JSON.stringify({

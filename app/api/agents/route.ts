@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { discoverAgents } from "@/lib/ens/registry";
+import { discoverAgents } from "@/lib/stellar/registry";
 
 export async function GET() {
   const agents = await discoverAgents();
