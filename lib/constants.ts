@@ -1,11 +1,7 @@
-export const AGENT_BAZAAR = {
-  parentEns: "agentbazaar.eth",
-  auditNamespace: "tasks.agentbazaar.eth",
-  chains: {
-    primary: "base-sepolia",
-    chainId: 84532,
-    explorer: "https://sepolia.basescan.org",
-  },
+export const AGENT_MESH = {
+  network: "stellar-testnet",
+  explorer: "https://stellar.expert/explorer/testnet",
+  event: "Stellar Meridian 2026",
   axl: {
     orchestratorPort: 9002,
     researchPort: 9003,
@@ -15,12 +11,12 @@ export const AGENT_BAZAAR = {
 } as const;
 
 export const PROTOCOL_COLORS = {
-  ens: {
-    text: "text-ens",
-    bg: "bg-ens",
-    bgSoft: "bg-ens-soft",
-    border: "border-ens/40",
-    glow: "glow-ens",
+  stellar: {
+    text: "text-stellar",
+    bg: "bg-stellar",
+    bgSoft: "bg-stellar-soft",
+    border: "border-stellar/40",
+    glow: "glow-stellar",
   },
   gensyn: {
     text: "text-gensyn",
@@ -29,12 +25,12 @@ export const PROTOCOL_COLORS = {
     border: "border-gensyn/40",
     glow: "glow-gensyn",
   },
-  keeperhub: {
-    text: "text-keeperhub",
-    bg: "bg-keeperhub",
-    bgSoft: "bg-keeperhub-soft",
-    border: "border-keeperhub/40",
-    glow: "glow-keeperhub",
+  settlement: {
+    text: "text-settlement",
+    bg: "bg-settlement",
+    bgSoft: "bg-settlement-soft",
+    border: "border-settlement/40",
+    glow: "glow-settlement",
   },
 } as const;
 
