@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { cn, formatTimestamp, shorten } from "@/lib/utils";
 import { AGENT_MESH } from "@/lib/constants";
-import type { ExecutionResult } from "@/lib/types";
+import type { ExecutionResult, Task } from "@/lib/types";
 
 const STATUS_VISUAL: Record<
   ExecutionResult["status"],
@@ -18,16 +18,24 @@ const STATUS_VISUAL: Record<
   }
 > = {
   queued: { label: "Queued", Icon: Clock, iconClass: "text-warning", badge: "warning" },
-  running: { label: "Executing", Icon: Loader2, iconClass: "text-info animate-spin", badge: "info" },
+  running: { label: "Executing", Icon: Loader2, iconClass: "text-info motion-safe:animate-spin", badge: "info" },
   succeeded: { label: "Confirmed", Icon: CheckCircle2, iconClass: "text-success", badge: "success" },
   failed: { label: "Failed", Icon: XCircle, iconClass: "text-danger", badge: "danger" },
   cancelled: { label: "Cancelled", Icon: XCircle, iconClass: "text-foreground-dim", badge: "default" },
 };
 
+const EXECUTION_PLACEHOLDER: Partial<Record<Task["status"], string>> = {
+  "execution-pending": "Awaiting the Stellar Testnet transaction receipt.",
+  "execution-complete": "Task completed without a Stellar transaction.",
+  failed: "Task ended without a confirmed Stellar transaction.",
+};
+
 export function ExecutionPanel({
   execution,
+  taskStatus,
 }: {
   execution: ExecutionResult | null;
+  taskStatus: Task["status"];
 }) {
   if (!execution) {
     return (
@@ -37,13 +45,10 @@ export function ExecutionPanel({
             <span className="text-settlement">●</span>
             Execution
           </CardTitle>
-          <CardDescription>
-            A signed Stellar Testnet transaction will run once risk is approved.
-          </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="rounded-lg border border-dashed border-border bg-card-elevated/40 px-4 py-8 text-center font-mono text-xs text-foreground-dim">
-            execution-node waiting for approval…
+            {EXECUTION_PLACEHOLDER[taskStatus] ?? "Waiting for the risk decision…"}
           </div>
         </CardContent>
       </Card>

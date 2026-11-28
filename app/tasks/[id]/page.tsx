@@ -9,7 +9,7 @@ export default function TaskPage() {
   const { id } = useParams<{ id: string }>();
   const [task, setTask] = useState<Task | null>(null);
   const [events, setEvents] = useState<CoordinationEvent[]>([]);
-  const [execution, setExecution] = useState<ExecutionResult | undefined>();
+  const [execution, setExecution] = useState<ExecutionResult | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -22,7 +22,7 @@ export default function TaskPage() {
         if (d.task) {
           setTask(d.task);
           setEvents(d.events ?? []);
-          setExecution(d.execution);
+          setExecution(d.execution ?? null);
         }
         setLoading(false);
       })
@@ -36,7 +36,7 @@ export default function TaskPage() {
           if (d.task) {
             setTask(d.task);
             setEvents(d.events ?? []);
-            setExecution(d.execution);
+            setExecution(d.execution ?? null);
           }
         })
         .catch(() => {});
@@ -48,8 +48,8 @@ export default function TaskPage() {
   if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="text-center space-y-3">
-          <div className="h-8 w-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
+        <div role="status" className="text-center space-y-3">
+          <div aria-hidden="true" className="h-8 w-8 border-2 border-stellar border-t-transparent rounded-full motion-safe:animate-spin mx-auto" />
           <p className="text-muted-foreground text-sm">Loading task…</p>
         </div>
       </div>
@@ -67,6 +67,5 @@ export default function TaskPage() {
     );
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return <TaskDetailClient task={task} events={events} execution={execution as any} />;
+  return <TaskDetailClient key={task.id} task={task} events={events} execution={execution} />;
 }

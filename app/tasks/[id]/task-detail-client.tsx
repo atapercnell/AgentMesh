@@ -8,6 +8,7 @@ import {
   BadgeCheck,
   Cpu,
   ExternalLink,
+  Loader2,
   Orbit,
   Network,
   Sparkles,
@@ -61,6 +62,31 @@ const STATUS_BADGE: Record<
   failed: { label: "Failed", variant: "danger" },
 };
 
+function getProgressMessage(task: Task, events: CoordinationEvent[]) {
+  switch (task.status) {
+    case "submitted":
+      return "Starting the workflow…";
+    case "discovering":
+      return "Discovering agents on Stellar Testnet…";
+    case "coordinating": {
+      const latestEvent = events[events.length - 1];
+      if (task.riskDecision === "approved") return "Preparing the Stellar transaction…";
+      if (task.riskDecision === "rejected") return "Finalizing the risk decision…";
+      if (latestEvent?.skill === "score_risk") return "Evaluating risk…";
+      if (latestEvent?.skill === "analyze_token") {
+        return latestEvent.type === "skill.responded"
+          ? "Preparing the risk assessment…"
+          : "Analyzing the task…";
+      }
+      return "Coordinating agents…";
+    }
+    case "execution-pending":
+      return "Waiting for Stellar Testnet confirmation…";
+    default:
+      return null;
+  }
+}
+
 export function TaskDetailClient({
   task: initialTask,
   events: initialEvents,
@@ -70,35 +96,35 @@ export function TaskDetailClient({
   events: CoordinationEvent[];
   execution: ExecutionResult | null;
 }) {
-  const [task, setTask] = useState(initialTask);
-  const [events, setEvents] = useState(initialEvents);
-  const [execution, setExecution] = useState(initialExecution);
+  const [live, setLive] = useState({ task: initialTask, events: initialEvents, execution: initialExecution });
   const [topology, setTopology] = useState<TopologySnapshot | null>(null);
+  // Polling takes over when its event history catches up to the stream.
+  const snapshot = live.events.length > initialEvents.length
+    ? live
+    : { task: initialTask, events: initialEvents, execution: initialExecution };
+  const { task, events, execution } = snapshot;
+  const progressMessage = getProgressMessage(task, events);
+  const isRunning = progressMessage !== null;
 
   /* SSE subscription for real-time coordination events */
   useEffect(() => {
-    const done =
-      task.status === "execution-complete" || task.status === "failed";
-    if (done) return;
+    if (!isRunning) return;
 
     const es = new EventSource(`/api/stream/${task.id}`);
 
     es.onmessage = (e) => {
       try {
         const event: CoordinationEvent = JSON.parse(e.data);
-        setEvents((prev) => {
-          if (prev.find((x) => x.id === event.id)) return prev;
-          return [...prev, event];
-        });
+        setLive((previous) => {
+          if (previous.events.some((entry) => entry.id === event.id)) return previous;
 
-        /* Update task status fields from event data */
-        setTask((prev) => {
-          const next = { ...prev, updatedAt: event.timestamp };
-          if (event.type === "discovery.completed" && prev.status === "submitted")
+          const next = { ...previous.task, updatedAt: event.timestamp };
+          let nextExecution = previous.execution;
+          if (event.type === "discovery.completed" && next.status === "submitted")
             next.status = "discovering";
           if (
             event.type === "skill.invoked" &&
-            (prev.status === "submitted" || prev.status === "discovering")
+            (next.status === "submitted" || next.status === "discovering")
           )
             next.status = "coordinating";
           if (event.type === "skill.responded" && event.skill === "score_risk" && event.data) {
@@ -114,7 +140,7 @@ export function TaskDetailClient({
             const d = event.data as Record<string, unknown> | undefined;
             if (d?.txHash) next.executionTxHash = d.txHash as string;
             if (d?.ledger) next.executionLedger = d.ledger as number;
-            setExecution({
+            nextExecution = {
               taskId: task.id,
               operationId: (d?.operationId as string) ?? "stellar-payment",
               txHash: d?.txHash as string | undefined,
@@ -123,8 +149,8 @@ export function TaskDetailClient({
               status: "succeeded",
               logs: (d?.logs as string[]) ?? [],
               chain: "stellar-testnet",
-              startedAt: new Date().toISOString(),
-            });
+              startedAt: event.timestamp,
+            };
           }
           if (event.type === "task.completed") {
             next.status = "execution-complete";
@@ -141,7 +167,7 @@ export function TaskDetailClient({
           ) {
             next.participants = [...next.participants, event.fromAgent];
           }
-          return next;
+          return { task: next, events: [...previous.events, event], execution: nextExecution };
         });
       } catch {
         /* ignore malformed messages */
@@ -149,7 +175,7 @@ export function TaskDetailClient({
     };
 
     return () => es.close();
-  }, [task.id, task.status]);
+  }, [task.id, isRunning]);
 
   /* Poll AXL topology every 5s */
   useEffect(() => {
@@ -253,6 +279,17 @@ export function TaskDetailClient({
               {events.length} events
             </Badge>
           </div>
+          {progressMessage && (
+            <div
+              role="status"
+              className="mb-3 flex items-center gap-3 rounded-lg border border-gensyn/30 bg-gensyn-soft px-3 py-2.5 text-sm font-medium text-foreground"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-background/50 text-gensyn">
+                <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />
+              </span>
+              {progressMessage}
+            </div>
+          )}
           <CoordinationTimeline events={events} />
         </motion.div>
 
@@ -263,7 +300,7 @@ export function TaskDetailClient({
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.45, delay: 0.15 }}
           >
-            <ExecutionPanel execution={execution} />
+            <ExecutionPanel execution={execution} taskStatus={task.status} />
           </motion.div>
 
           <motion.div
