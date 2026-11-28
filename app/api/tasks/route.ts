@@ -13,11 +13,34 @@ async function proxyTasks(init: RequestInit) {
     );
   }
 
+  const renderRouting = upstream.headers.get("x-render-routing");
+  if (upstream.status === 503 && renderRouting === "suspend") {
+    return NextResponse.json(
+      { error: "The AgentMesh backend is suspended on Render." },
+      { status: 503 }
+    );
+  }
+  if (upstream.status === 404 && renderRouting === "no-server") {
+    return NextResponse.json(
+      { error: "Render has no service at the configured AgentMesh backend URL." },
+      { status: 502 }
+    );
+  }
+
   try {
     const data = await upstream.json();
     return NextResponse.json(data, { status: upstream.status });
-  } catch (error) {
-    console.error("[tasks] Invalid response from backend", error);
+  } catch {
+    console.error("[tasks] Invalid response from backend", {
+      status: upstream.status,
+      contentType: upstream.headers.get("content-type"),
+    });
+    if (upstream.status === 503) {
+      return NextResponse.json(
+        { error: "The AgentMesh backend is temporarily unavailable." },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       { error: "The AgentMesh backend returned an invalid response." },
       { status: 502 }

@@ -4,8 +4,9 @@ services:
     runtime: node
     region: oregon
     plan: free
-    buildCommand: pnpm install
+    buildCommand: pnpm install --frozen-lockfile --no-prod
     startCommand: pnpm server:start
+    healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production

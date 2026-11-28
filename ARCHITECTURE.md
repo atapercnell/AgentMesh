@@ -60,6 +60,10 @@ Because payment and audit operations share one envelope, Stellar&apos;s transact
 
 ## Deployment
 
-The web UI can run on Vercel while the long-running Express pipeline runs on Render. Render must receive the three public agent accounts, testnet executor seed, destination account, and LLM key as secret environment variables.
+Vercel hosts the Next.js UI and proxies task requests and live events to the Express service on Render. Set the Vercel Production variable `BACKEND_URL` to the Render service's base URL and redeploy Vercel when that URL changes.
+
+Render needs `STELLAR_AGENT_ACCOUNTS`, `STELLAR_EXECUTOR_SECRET`, `STELLAR_EXECUTION_DESTINATION`, and either `GROQ_API_KEY` or `ANTHROPIC_API_KEY`. Keep the executor seed and LLM key in Render's environment settings. The [Render Blueprint](./render.yaml) installs the dependencies needed by `pnpm server:start` and checks `/health`.
+
+Check `/health` directly on Render before testing the dashboard. A healthy response is HTTP 200 with `"ok": true`. If Render returns `Service Suspended`, check the service's status and suspension reason in the [Render Dashboard](https://dashboard.render.com/).
 
 Built for **Stellar Meridian 2026**.
