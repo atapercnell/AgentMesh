@@ -51,17 +51,13 @@ pnpm stellar:verify
 
 Bootstrap creates or reuses four disposable Testnet accounts, funds missing accounts through Friendbot, and writes the three agent profiles to Stellar. It saves the testnet seeds in the ignored `.env.local` file. Add `GROQ_API_KEY` or `ANTHROPIC_API_KEY` to that file. If both are set, AgentMesh selects Groq.
 
-Run the backend and web app in separate terminals from the repository root.
+Start the backend and web app together from the repository root.
 
 ```bash
-# Terminal 1
-pnpm server:dev
+pnpm dev:stack
 ```
 
-```bash
-# Terminal 2
-pnpm dev
-```
+To run them in separate terminals, use `pnpm server:dev` for Express and `pnpm dev` for Next.js.
 
 Open the [local dashboard](http://localhost:3000/dashboard), select **Execution Request**, and submit a task.
 

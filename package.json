@@ -5,6 +5,7 @@
   "description": "Stellar Testnet-native AI agents coordinating over Gensyn AXL. Built for Stellar Meridian 2026.",
   "scripts": {
     "dev": "next dev",
+    "dev:stack": "concurrently --kill-others --names web,api \"pnpm dev\" \"pnpm server:dev\"",
     "build": "next build",
     "start": "next start",
     "server:start": "tsx -r tsconfig-paths/register server/index.ts",

@@ -139,6 +139,12 @@ app.post("/tasks", (req, res) => {
     return res.status(400).json({ error: "invalid_input", issues: parsed.error.issues });
   }
 
+  if (!process.env.GROQ_API_KEY?.trim() && !process.env.ANTHROPIC_API_KEY?.trim()) {
+    return res.status(503).json({
+      error: "Set GROQ_API_KEY or ANTHROPIC_API_KEY on the AgentMesh backend and restart it.",
+    });
+  }
+
   const input: TaskCreateInput = parsed.data;
   const id = nanoid(8);
   const now = new Date().toISOString();
@@ -167,7 +173,16 @@ app.post("/tasks", (req, res) => {
     execution: null,
   });
   res.status(201).json({ task });
-  runPipeline(id, task).catch((error) => console.error("[pipeline]", error));
+  runPipeline(id, task).catch((error) => {
+    console.error("[pipeline]", error);
+    emit({
+      taskId: id,
+      type: "execution.failed",
+      fromAgent: ORCHESTRATOR,
+      layer: "system",
+      payloadPreview: "Agent discovery or evaluation failed. Check the backend logs.",
+    });
+  });
 });
 
 app.get("/stream/:taskId", (req, res) => {
