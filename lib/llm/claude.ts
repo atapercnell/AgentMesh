@@ -4,9 +4,7 @@
  * Interface is identical for all callers.
  */
 
-export const AGENT_MODEL = process.env.GROQ_API_KEY
-  ? "llama-3.3-70b-versatile"
-  : "claude-haiku-4-5";
+const GROQ_MODEL = "openai/gpt-oss-120b";
 
 export type ClaudeMessage = {
   role: "user" | "assistant";
@@ -18,14 +16,16 @@ export async function callClaude(
   messages: ClaudeMessage[],
   maxTokens = 1024
 ): Promise<string> {
-  if (process.env.GROQ_API_KEY) {
-    return callGroq(system, messages, maxTokens);
+  const groqApiKey = process.env.GROQ_API_KEY?.trim();
+  if (groqApiKey) {
+    return callGroq(groqApiKey, system, messages, maxTokens);
   }
   return callAnthropic(system, messages, maxTokens);
 }
 
 /* ── Groq (OpenAI-compatible, free tier) ──────────────────────────────────── */
 async function callGroq(
+  apiKey: string,
   system: string,
   messages: ClaudeMessage[],
   maxTokens: number
@@ -34,11 +34,14 @@ async function callGroq(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+      Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: AGENT_MODEL,
-      max_tokens: maxTokens,
+      model: GROQ_MODEL,
+      max_completion_tokens: maxTokens,
+      reasoning_effort: "low",
+      include_reasoning: false,
+      response_format: { type: "json_object" },
       messages: [
         { role: "system", content: system },
         ...messages,
@@ -53,9 +56,13 @@ async function callGroq(
   }
 
   const data = (await res.json()) as {
-    choices: { message: { content: string } }[];
+    choices: { finish_reason: string; message: { content: string | null } }[];
   };
-  return data.choices[0]?.message?.content ?? "";
+  const choice = data.choices[0];
+  if (!choice?.message.content || choice.finish_reason === "length") {
+    throw new Error("Groq returned an incomplete response");
+  }
+  return choice.message.content;
 }
 
 /* ── Anthropic (fallback) ──────────────────────────────────────────────────── */
