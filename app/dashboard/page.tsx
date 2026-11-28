@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -10,6 +10,7 @@ import {
   FileSearch,
   Loader2,
   Shield,
+  Shuffle,
   TrendingUp,
   Wallet,
   Zap,
@@ -19,7 +20,7 @@ import { Input, Textarea, Label } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import type { TaskCategory } from "@/lib/types";
+import type { TaskCategory, TaskCreateInput } from "@/lib/types";
 
 const CATEGORIES: { value: TaskCategory; label: string; description: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   {
@@ -48,6 +49,49 @@ const CATEGORIES: { value: TaskCategory; label: string; description: string; Ico
   },
 ];
 
+const EXAMPLE_TASKS: TaskCreateInput[] = [
+  {
+    category: "research",
+    title: "Research fee and reserve requirements for an XLM payment",
+    prompt: "Explain how transaction fees and minimum balances affect the configured Stellar Testnet payment. Identify the account information the evaluator needs before approving it.",
+  },
+  {
+    category: "research",
+    title: "Explain how to verify an XLM payment receipt",
+    prompt: "Outline how to verify the configured Stellar Testnet payment in Horizon. Explain how the transaction hash, ledger number, and audit entries can be matched to the task.",
+  },
+  {
+    category: "risk-analysis",
+    title: "Review a recipient for a Testnet transfer",
+    prompt: "Evaluate the configured XLM payment on Stellar Testnet. Identify the implications of an unfunded recipient, a wrong network, and an incorrect destination. State the conditions for approval.",
+  },
+  {
+    category: "risk-analysis",
+    title: "Evaluate duplicate payment risk",
+    prompt: "Consider a scenario where the configured Testnet XLM payment was submitted but Horizon timed out before returning a receipt. Explain what to verify before a retry and assess whether a second submission is appropriate.",
+  },
+  {
+    category: "wallet-monitoring",
+    title: "Prepare a Testnet wallet activity checklist",
+    prompt: "List the events to watch on the configured recipient account before a Stellar Testnet payment. Cover recent payments and account funding. Identify which observations require a live Horizon lookup.",
+  },
+  {
+    category: "wallet-monitoring",
+    title: "Review executor wallet readiness signals",
+    prompt: "Describe the balance, reserve headroom, and transaction history signals that would affect readiness for the configured Stellar Testnet payment. Flag any checks that require live account data.",
+  },
+  {
+    category: "execution-request",
+    title: "Run an approved Stellar Testnet payment",
+    prompt: "Evaluate the configured XLM transfer to the configured Stellar Testnet recipient. If the evaluator approves, submit the payment with its audit digest and surface the transaction hash and confirmed ledger.",
+  },
+  {
+    category: "execution-request",
+    title: "Test payment and audit settlement together",
+    prompt: "Review the configured Stellar Testnet payment. If approved, use the signed transaction to settle the native XLM payment and record the execution digest, risk decision, and participant digest together.",
+  },
+];
+
 export default function DashboardPage() {
   const router = useRouter();
   const [title, setTitle] = useState("");
@@ -55,6 +99,17 @@ export default function DashboardPage() {
   const [category, setCategory] = useState<TaskCategory>("execution-request");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const lastExample = useRef<TaskCreateInput | null>(null);
+
+  function handleRandomExample() {
+    const choices = EXAMPLE_TASKS.filter((example) => example !== lastExample.current);
+    const example = choices[Math.floor(Math.random() * choices.length)];
+    lastExample.current = example;
+    setTitle(example.title);
+    setCategory(example.category);
+    setPrompt(example.prompt);
+    setError(null);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -101,11 +156,21 @@ export default function DashboardPage() {
           transition={{ duration: 0.45, delay: 0.06 }}
         >
           <Card>
-            <CardHeader>
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
               <CardTitle className="flex items-center gap-2">
                 <Zap className="h-4 w-4 text-stellar" />
                 New task
               </CardTitle>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleRandomExample}
+                disabled={submitting}
+              >
+                <Shuffle aria-hidden="true" className="h-3.5 w-3.5" />
+                Random example
+              </Button>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit} className="space-y-6">
@@ -129,6 +194,7 @@ export default function DashboardPage() {
                       <button
                         key={value}
                         type="button"
+                        aria-pressed={category === value}
                         onClick={() => setCategory(value)}
                         className={cn(
                           "flex items-start gap-3 rounded-lg border p-3 text-left transition",
