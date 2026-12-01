@@ -2,40 +2,39 @@
 
 <img align="right" src="./public/AgentMesh.jpg" alt="AgentMesh logo" width="124" />
 
-**AgentMesh is a multi-agent payment workflow on Stellar Testnet.** Submit a task in plain English and three specialized agents take it from research to a go/no-go decision. If the evaluator approves, the executor sends a real testnet XLM payment and records an audit digest in the same signed transaction. The dashboard shows the evaluation as it happens and links to the confirmed transaction.
+**AgentMesh is a web app for delegating a payment to AI agents and verifying the result on Stellar Testnet.** You submit a task in plain English. A research agent prepares structured findings, an evaluator makes an explicit approve-or-reject decision, and an executor can act on that decision. When approved, the executor signs one Stellar transaction that sends the configured XLM payment and records the decision, score, and audit digests alongside it.
 
-Built for **Stellar Meridian 2026**, AgentMesh uses Stellar account data as the agent registry and the Stellar ledger as the payment record. The repository also includes a **Gensyn AXL** demo for encrypted peer-to-peer messaging between independent agent processes.
+An AI response can say “payment sent.” AgentMesh gives you a live task timeline, the evaluator’s rationale, and a transaction hash you can check yourself. The same ledger receipt shows both the transfer and the audit entries. If the evaluator rejects the task, the workflow ends without sending a payment.
 
-[Quick start](#quick-start) · [Confirmed testnet transaction](#confirmed-testnet-transaction) · [Architecture](#architecture) · [AXL mesh demo](#axl-mesh-demo)
+Built for **Stellar Meridian 2026**. Stellar provides the agent registry, native XLM settlement, and the public receipt. The repo also includes a Gensyn AXL demo for encrypted peer-to-peer messaging across separate agent processes.
 
-## Why AgentMesh?
-
-An AI workflow can say it approved and sent a payment. An operator still needs to know which agents took part, what the evaluator decided, and whether the payment actually reached the ledger. AgentMesh brings those answers together in one task view. Stellar provides the agent roles and a public receipt where the payment and audit entries can be inspected together.
+[See the testnet receipt](#confirmed-testnet-transaction) · [Run locally](#quick-start) · [Understand the architecture](#architecture)
 
 ## From task to transaction
 
 | Step | What happens |
 | --- | --- |
-| Discover | The orchestrator reads the configured Stellar accounts through Horizon and selects the researcher, evaluator, and executor by their registered roles. |
-| Research | `research-alpha` turns the prompt into structured findings with `analyze_token`. |
-| Evaluate | `risk-sentinel` scores the findings with `score_risk` and returns an approval or rejection with a rationale. A rejection ends the task without a payment. |
-| Settle | On approval, the executor signs and submits a native XLM payment with three audit operations in the same transaction. |
-| Inspect | The task page streams events and displays the transaction hash, confirmed ledger, and explorer link when settlement succeeds. |
+| Submit | Choose **Execution Request** on the dashboard and describe the payment you want evaluated. |
+| Discover | The orchestrator loads the configured Stellar accounts through Horizon and identifies the researcher, evaluator, and executor by role. |
+| Research | `research-alpha` uses `analyze_token` to turn the prompt into structured findings for the evaluator. |
+| Evaluate | `risk-sentinel` uses `score_risk` to return a score and rationale. The demo policy approves a score of **6/10 or higher**. |
+| Settle | For an approved task, `execution-node` signs a native XLM payment and three `manageData` operations in one envelope. |
+| Verify | The task page shows the transaction hash, ledger number, and a link to the Stellar Expert testnet explorer. |
 
-The prompt guides research. The server configuration sets the payment amount and destination.
+The prompt guides the assessment. The server sets the payment amount and recipient through `STELLAR_EXECUTION_AMOUNT_XLM` and `STELLAR_EXECUTION_DESTINATION`.
 
 ## Confirmed testnet transaction
 
-The Meridian smoke test sent **0.0000001 XLM** (one stroop) in Stellar Testnet ledger **5973063**. The confirmed transaction contains a native payment and three `manageData` operations.
+You can inspect the settlement client’s smoke-test receipt without running the app or creating an account. The signed transaction paid **0.0000001 XLM** (one stroop) in testnet ledger **5973063**. Its memo is `agentmesh:meridiansmok`.
 
-| Operation | Onchain record |
+| Operation | What to look for |
 | --- | --- |
-| Native XLM payment | `0.0000001 XLM` |
-| Execution digest | `audit.meridiansmok.sha256` |
-| Risk decision and score | `audit.meridiansmok.risk` |
-| Participant digest | `audit.meridiansmok.agents` |
+| 1. Native XLM payment | The source, destination, and transfer amount |
+| 2. `audit.meridiansmok.sha256` | The 32-byte SHA-256 digest of the task’s audit payload |
+| 3. `audit.meridiansmok.risk` | `approved:10`, the decision and score used for this smoke test |
+| 4. `audit.meridiansmok.agents` | A separate SHA-256 digest of the participant list |
 
-The memo `agentmesh:meridiansmok` links the receipt to the smoke task. Stellar commits all four operations atomically, so the payment and its audit entries share one transaction hash. The ledger stores the risk decision and score, a SHA-256 digest of the execution payload, and a separate digest of the participant list.
+The four operations commit together. The transaction hash is enough to locate the payment and audit records in the same envelope. The execution digest is a fingerprint of the audit payload, which includes the task ID, participant names, decision, score, outcome, and completion timestamp.
 
 [Inspect the confirmed transaction on Stellar Expert](https://stellar.expert/explorer/testnet/tx/3892b4b5cc4f08d7c093a61ee5411e0712a3ea3a8725ba40ad85d78c7e2eb063) · [Read the four operations from Horizon](https://horizon-testnet.stellar.org/transactions/3892b4b5cc4f08d7c093a61ee5411e0712a3ea3a8725ba40ad85d78c7e2eb063/operations)
 
@@ -64,7 +63,7 @@ Open the [local dashboard](http://localhost:3000/dashboard), select **Execution 
 - **Title** · Evaluate a one-stroop XLM transfer
 - **Prompt** · Evaluate whether to approve the configured one-stroop XLM payment on Stellar Testnet. Summarize the relevant risks and explain the decision.
 
-On the task page, follow discovery, research, and evaluation. An approved task shows the transaction and audit record once Horizon confirms settlement. The backend health endpoint is [localhost:4000/health](http://localhost:4000/health).
+On the task page, follow discovery, research, and evaluation. If approved, open the explorer link and check that the payment and audit entries appear together. You can check backend availability at [localhost:4000/health](http://localhost:4000/health).
 
 ## Architecture
 
@@ -80,11 +79,11 @@ flowchart LR
     H --> L["Stellar Testnet ledger"]
 ```
 
-The dashboard sends task requests to Express, which invokes the skills directly and streams events back over Server-Sent Events. Task history lives in backend memory and clears on restart. Confirmed transactions are available separately on the Testnet ledger.
+Express runs the dashboard workflow, invokes the skills directly, and streams their progress through Server-Sent Events. The agent registry and settlement client use the Stellar SDK to read Horizon account data and submit signed transactions. The task timeline lives in backend memory and clears on restart. The transaction receipt is recorded on Stellar Testnet.
 
 ### Stellar agent registry
 
-The registry resolves the G-addresses in `STELLAR_AGENT_ACCOUNTS` through Horizon and reads their `manageData` entries.
+Each configured agent has a Stellar G-address. The roster comes from `STELLAR_AGENT_ACCOUNTS` and the account data describes what each agent does. The same profile can carry the peer ID used by the separate AXL demo.
 
 | Account data key | Used for |
 | --- | --- |
